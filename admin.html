@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoMauá Administrador</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;color:#17181a;background:#fff}
+main{max-width:480px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:12px}
+h2{margin:12px 0 0;font-size:20px}
+.cartao{border:1px solid #bbb;border-radius:12px;padding:14px;white-space:pre-line;overflow-wrap:anywhere}
+button,a{font:inherit;font-size:17px;min-height:48px;border-radius:10px;border:1px solid #17181a;background:#fff;color:#17181a;font-weight:700}
+a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ok{background:#7be0a0;border-color:#7be0a0}
+#erro{color:#a40000}
+</style>
+</head>
+<body>
+<main>
+<strong style="font-size:24px">MotoMauá Administrador</strong>
+<p id="erro" role="alert" hidden></p>
+<button id="atualizar">Atualizar lista</button>
+<h2>Relatório</h2>
+<select id="dias" aria-label="Período" style="font:inherit;min-height:48px"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
+<div id="resumo" class="cartao"></div>
+<details><summary>Por mototaxista</summary><div id="por-moto" class="cartao"></div></details>
+<details><summary>Últimas chamadas e avaliações</summary><div id="ultimas" class="cartao"></div></details>
+<h2>Redefinir senha</h2>
+<input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric" style="font:inherit;min-height:48px">
+<input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off" style="font:inherit;min-height:48px">
+<button id="redefinir">Redefinir senha</button>
+<h2>Aguardando aprovação</h2><div id="pendentes"></div>
+<h2>Aprovados</h2><div id="aprovados"></div>
+<h2>Recusados ou bloqueados</h2><div id="bloqueados"></div>
+<a href="passageiro.html">Usar como passageiro (se tiver cadastro)</a>
+<button id="sair">Sair da conta</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
+<script>
+const $ = id => document.getElementById(id);
+let db;
+function erro(m){ $('erro').textContent = m || ''; $('erro').hidden = !m; }
+function botao(texto, classe, acao){
+  const b = document.createElement('button'); b.textContent = texto; b.className = classe; b.onclick = acao; return b;
+}
+async function mudar(m, aprovado){
+  if (!confirm((aprovado ? 'Aprovar ' : 'Recusar ou bloquear ') + m.nome + '?')) return;
+  const r = await db.rpc('aprovar', { p_moto: m.id, p_aprovado: aprovado });
+  if (r.error) return erro(r.error.message);
+  carregar();
+}
+async function relatorio(){
+  const r = await db.rpc('relatorio', { p_dias: +$('dias').value });
+  if (r.error) return erro(r.error.message);
+  const d = r.data;
+  $('resumo').textContent = `Chamadas: ${d.chamadas}\nAceitas: ${d.aceitas}\nFinalizadas: ${d.finalizadas}\nCanceladas: ${d.canceladas}\nRejeições: ${d.rejeicoes}\nAvaliações: ${d.avaliacoes}\nMensalidades registradas: R$ ${Number(d.recebido).toFixed(2).replace('.', ',')}`;
+  $('por-moto').textContent = d.motos.map(m => `${m.nome} (colete ${m.colete})\nAceitas ${m.aceitas} • Finalizadas ${m.finalizadas} • Rejeitadas ${m.rejeitadas} • Nota ${m.nota}`).join('\n\n') || 'Nenhum.';
+  $('ultimas').textContent = d.ultimas.map(c => `${c.quando} • ${c.situacao}\n${c.passageiro} → ${c.moto ?? 'sem mototaxista'}\nNota do mototaxista: ${c.nota_moto ?? '-'} • do passageiro: ${c.nota_passageiro ?? '-'}`).join('\n\n') || 'Nenhuma.';
+}
+async function carregar(){
+  relatorio();
+  const r = await db.from('mototaxistas').select('*').order('criado_em');
+  if (r.error) return erro(r.error.message);
+  erro();
+  const grupos = { pendentes: [], aprovados: [], bloqueados: [] };
+  r.data.forEach(m => grupos[m.aprovado ? 'aprovados' : m.bloqueado ? 'bloqueados' : 'pendentes'].push(m));
+  for (const [nome, lista] of Object.entries(grupos)) {
+    $(nome).replaceChildren(...lista.map(m => {
+      const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
+      c.textContent = `${m.nome}\nCPF: ${m.cpf}\nTelefone: ${m.telefone}\nColete: ${m.colete} • Placa: ${m.placa}\nCNH: ${m.cnh}` +
+        (m.pago_ate ? `\nPago até: ${m.pago_ate.split('-').reverse().join('/')}` : '');
+      const a = document.createElement('div'); a.className = 'acoes';
+      if (!m.aprovado) a.append(botao('Aprovar', 'ok', () => mudar(m, true)));
+      if (nome !== 'bloqueados') a.append(botao(m.aprovado ? 'Bloquear' : 'Recusar', '', () => mudar(m, false)));
+      if (m.aprovado) a.append(botao('Recebi R$ 29,90', 'ok', async () => {
+        if (!confirm('Registrar 1 mês pago para ' + m.nome + '?')) return;
+        const p = await db.rpc('registrar_pagamento', { p_moto: m.id });
+        if (p.error) return erro(p.error.message);
+        carregar();
+      }));
+      const f = document.createElement('img'); f.alt = 'Selfie de ' + m.nome; f.hidden = true;
+      f.style.cssText = 'display:block;width:140px;border-radius:10px;margin-top:8px';
+      if (m.foto_em) mostrarFoto(db, f, m.id); else c.append('\nSem selfie ainda');
+      c.append(f, a); return c;
+    }));
+    if (!lista.length) $(nome).textContent = 'Nenhum.';
+  }
+}
+(async () => {
+  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
+  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace('./');
+  const adm = await db.rpc('sou_admin');
+  if (adm.data !== true) return location.replace('./');
+  $('atualizar').onclick = carregar;
+  $('dias').onchange = relatorio;
+  $('redefinir').onclick = async () => {
+    const cpf = $('r-cpf').value.replace(/\D/g,''), senha = $('r-senha').value;
+    if (cpf.length !== 11 || senha.length < 8) return alert('Informe o CPF e uma senha com 8 ou mais caracteres.');
+    if (!confirm('Você confirmou a identidade da pessoa? Redefinir a senha do CPF ' + cpf + '?')) return;
+    const r = await db.rpc('redefinir_senha', { p_cpf: cpf, p_senha: senha });
+    alert(r.error ? r.error.message : 'Senha redefinida.');
+    if (!r.error) $('r-cpf').value = $('r-senha').value = '';
+  };
+  $('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
+  carregar();
+})();
+</script>
+</body>
+</html>

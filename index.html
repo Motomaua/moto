@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoMauá</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;color:#17181a;background:#fff}
+main{max-width:420px;margin:0 auto;padding:24px 16px}
+main,form,#extra{display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+input,button{font:inherit;font-size:18px;min-height:52px;border-radius:12px;box-sizing:border-box}
+input{border:1px solid #70747a;padding:0 14px;width:100%}
+button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:700}
+button[aria-pressed=true],.principal{background:#ffc400;border-color:#ffc400}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#erro{color:#a40000}
+</style>
+</head>
+<body>
+<main>
+<div><strong style="font-size:26px">MotoMauá</strong><br>chamou, chegou. <small>(versão de teste)</small></div>
+<div class="duas">
+  <button type="button" id="aba-entrar" aria-pressed="true">Entrar</button>
+  <button type="button" id="aba-criar" aria-pressed="false">Criar cadastro</button>
+</div>
+<p id="erro" role="alert" hidden></p>
+<form id="form">
+  <div class="duas" id="tipos" hidden>
+    <button type="button" id="t-passageiro" aria-pressed="true">Passageiro</button>
+    <button type="button" id="t-moto" aria-pressed="false">Mototáxi</button>
+  </div>
+  <input id="cpf" placeholder="CPF" aria-label="CPF" inputmode="numeric" autocomplete="username">
+  <input id="senha" type="password" placeholder="Senha (mínimo 6)" aria-label="Senha" autocomplete="current-password">
+  <div id="extra" hidden>
+    <input id="nome" placeholder="Nome completo" aria-label="Nome completo">
+    <input id="telefone" placeholder="Telefone com DDD" aria-label="Telefone com DDD" inputmode="tel">
+    <div id="dados-moto" hidden style="display:flex;flex-direction:column;gap:14px">
+      <input id="colete" placeholder="Número do colete" aria-label="Número do colete">
+      <input id="placa" placeholder="Placa da moto" aria-label="Placa da moto">
+      <input id="cnh" placeholder="Número da CNH" aria-label="Número da CNH">
+    </div>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="aceito" style="width:28px;min-height:28px"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos e a Política de Privacidade</a></span></label>
+  </div>
+  <button class="principal" id="enviar">Entrar</button>
+</form>
+<a href="https://wa.me/5592992219439?text=Ol%C3%A1%2C%20esqueci%20minha%20senha%20do%20MotoMau%C3%A1." target="_blank" rel="noopener" style="min-height:48px;display:flex;align-items:center;justify-content:center;color:#17181a;font-weight:700">Esqueci minha senha (WhatsApp)</a>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
+<script>
+const $ = id => document.getElementById(id);
+let db, criando = false, moto = false;
+const v = id => $(id).value.trim(), num = id => v(id).replace(/\D/g,'');
+function erro(m){ $('erro').textContent = m || ''; $('erro').hidden = !m; }
+function desenhar(){
+  $('aba-entrar').setAttribute('aria-pressed', !criando); $('aba-criar').setAttribute('aria-pressed', criando);
+  $('t-passageiro').setAttribute('aria-pressed', !moto); $('t-moto').setAttribute('aria-pressed', moto);
+  $('tipos').hidden = $('extra').hidden = !criando;
+  $('dados-moto').hidden = !moto;
+  $('enviar').textContent = criando ? 'Cadastrar' : 'Entrar';
+}
+$('aba-entrar').onclick = () => { criando = false; erro(); desenhar(); };
+$('aba-criar').onclick = () => { criando = true; erro(); desenhar(); };
+$('t-passageiro').onclick = () => { moto = false; desenhar(); };
+$('t-moto').onclick = () => { moto = true; desenhar(); };
+
+// abre a tela certa; devolve false se a conta ainda não tem cadastro
+async function abrir(id){
+  const adm = await db.rpc('sou_admin');
+  if (adm.data === true) { location.replace('admin.html'); return true; }
+  for (const [tabela, pagina] of [['mototaxistas','motorista.html'], ['passageiros','passageiro.html']]) {
+    const r = await db.from(tabela).select('id').eq('id', id).maybeSingle();
+    if (r.error) throw r.error;
+    if (r.data) { location.replace(pagina); return true; }
+  }
+  return false;
+}
+function completar(){ criando = true; desenhar(); erro('Complete seu cadastro: confira os dados e toque em Cadastrar.'); }
+
+async function enviar(){
+  const cpf = num('cpf'), password = $('senha').value;
+  if (cpf.length !== 11 || password.length < 6) return erro('Informe o CPF (11 números) e a senha (mínimo 6).');
+  if (criando && !cpfValido(cpf)) return erro('CPF inválido. Confira os números.');
+  if (criando && !$('aceito').checked) return erro('Para se cadastrar, aceite os termos.');
+  if (criando && (!v('nome') || num('telefone').length < 10 || (moto && (!v('colete') || !v('placa') || !v('cnh')))))
+    return erro('Preencha todos os campos.');
+  // o CPF vira um identificador interno de login; nenhum e-mail é enviado
+  const email = cpf + '@jucarhaif-rgb.github.io';
+  let r = await db.auth.signInWithPassword({ email, password });
+  if (r.error && criando) r = await db.auth.signUp({ email, password });
+  if (r.error) return erro(criando ? 'Não foi possível cadastrar: ' + r.error.message : 'CPF ou senha incorretos.');
+  if (!r.data.session) return erro('Desligue "Confirm email" no Supabase.');
+  const id = r.data.session.user.id;
+  if (await abrir(id)) return;
+  if (!criando) return completar();
+  const base = { id, nome: v('nome'), telefone: num('telefone'), termos_em: new Date().toISOString() };
+  const g = moto
+    ? await db.from('mototaxistas').insert({ ...base, cpf, colete: v('colete'), placa: v('placa').toUpperCase(), cnh: v('cnh') })
+    : await db.from('passageiros').insert(base);
+  if (g.error) return erro(g.error.code === '23505' ? 'Telefone ou colete já cadastrado.' : g.error.message);
+  await abrir(id);
+}
+$('form').onsubmit = async e => {
+  e.preventDefault(); erro(); $('enviar').disabled = true;
+  try { await enviar(); } catch (x) { erro('Falha: ' + x.message); }
+  $('enviar').disabled = false;
+};
+(async () => {
+  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
+  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return;
+  if (session.user.is_anonymous) return db.auth.signOut();
+  try { if (!await abrir(session.user.id)) completar(); } catch (x) { erro('Falha: ' + x.message); }
+})();
+</script>
+</body>
+</html>

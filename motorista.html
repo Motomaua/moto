@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoMauá Piloto</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#17181a;color:#fff}
+main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
+section{display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+h1{margin:0;font-size:28px}
+input,button,a.botao{font:inherit;font-size:18px;min-height:56px;border-radius:12px;box-sizing:border-box}
+input{border:1px solid #888;padding:0 14px;width:100%}
+button,a.botao{border:0;background:#d5d7da;color:#17181a;font-weight:700}
+a.botao{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#fff}
+.amarelo{background:#ffc400}.verde{background:#7be0a0}
+#botoes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#estrelas{display:flex;justify-content:space-between}
+#estrelas button{background:none;color:#ffc400;font-size:42px;padding:0}
+p{margin:0;font-size:18px;white-space:pre-line}
+#erro{color:#ff9d9d}
+</style>
+</head>
+<body>
+<main>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 6)</strong>
+<p id="erro" role="alert" hidden></p>
+<p id="carregando">Carregando…</p>
+<button id="som" class="amarelo"></button>
+<p id="mensalidade"></p>
+<section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
+<section id="painel" hidden>
+  <p id="status"></p>
+  <div id="botoes">
+    <button class="verde" data-s="livre">Livre</button>
+    <button class="amarelo" data-s="ocupado">Ocupado</button>
+    <button data-s="offline">Offline</button>
+  </div>
+    <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
+</section>
+<section id="oferta" hidden>
+  <h1>Novo chamado!</h1><p id="oferta-dados"></p>
+  <button class="amarelo" id="aceitar" style="min-height:80px;font-size:26px">ACEITAR</button>
+  <button id="recusar">Recusar</button>
+</section>
+<section id="corrida" hidden>
+  <h1>Buscar passageiro</h1><img alt="Foto do passageiro" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto"><p id="corrida-dados"></p>
+  <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
+  <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
+  <button class="amarelo" id="cheguei">📍 Cheguei</button>
+  <button class="verde" id="finalizar">Finalizar corrida</button>
+</section>
+<section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div></section>
+<button id="sair">Sair da conta</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
+<script>
+const $ = id => document.getElementById(id);
+let db, dados, posicao, audio, avisado, rodando = false;
+const telas = ['espera','painel','oferta','corrida','avaliar'];
+function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
+function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
+async function rpc(f, a){ const r = await db.rpc(f, a); if (r.error) erro(r.error.message); return r; }
+
+// alarme gerado aqui mesmo e tocado como áudio comum (melhor no iPhone)
+function criarAlarme(){
+  const taxa = 8000, n = taxa, b = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+  txt(0,'RIFF'); b.setUint32(4, 36 + n*2, true); txt(8,'WAVEfmt '); b.setUint32(16,16,true);
+  b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,taxa,true); b.setUint32(28,taxa*2,true);
+  b.setUint16(32,2,true); b.setUint16(34,16,true); txt(36,'data'); b.setUint32(40,n*2,true);
+  for (let i = 0; i < n; i++) {
+    const t = i / taxa, f = t < 0.25 ? 990 : t < 0.5 ? 1320 : 0;
+    b.setInt16(44 + i*2, f ? (Math.sin(2*Math.PI*f*t) > 0 ? 28000 : -28000) : 0, true);
+  }
+  const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  a.loop = true; return a;
+}
+const alarme = criarAlarme();
+let somLiberado = false;
+function estadoSom(){ $('som').textContent = somLiberado ? '🔔 Som ativado (tocar teste)' : '🔇 TOQUE AQUI PARA ATIVAR O SOM'; }
+function tocar(){
+  if (!alarme.paused) return;
+  alarme.play().then(() => { somLiberado = true; estadoSom(); })
+    .catch(() => { somLiberado = false; estadoSom(); });
+}
+function parar(){ alarme.pause(); alarme.currentTime = 0; }
+function conferirAlarme(){
+  if (!$('oferta').hidden) { tocar(); if (navigator.vibrate) navigator.vibrate(500); }
+  else if (!testando) parar();
+}
+let testando = false;
+function testarSom(){
+  testando = true; tocar(); setTimeout(() => { testando = false; conferirAlarme(); }, 2000);
+}
+setInterval(conferirAlarme, 1000);
+async function atualizar(){
+  const r = await db.rpc('painel_moto');
+  if (r.error) return erro('Falha de conexão: ' + r.error.message);
+  const d = dados = r.data;
+  if (!d) return location.replace('./');
+  if (!d.aprovado) return mostrar('espera');
+  $('mensalidade').textContent = d.vencido ? 'Mensalidade vencida: você não receberá chamados. Fale com o administrador.'
+    : d.pago_ate ? 'Acesso pago ou grátis até ' + d.pago_ate.split('-').reverse().join('/') : '';
+  $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
+  if (d.corrida) {
+    const c = d.corrida;
+    $('corrida-dados').textContent = c.nome + (c.referencia ? '\nReferência: ' + c.referencia : '');
+    $('mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
+    $('alerta').hidden = !c.alerta;
+    $('cheguei').textContent = avisado === c.id ? '✅ Passageiro avisado' : '📍 Cheguei';
+    mostrar('corrida');
+    mostrarFoto(db, $('foto'), c.passageiro_id);
+  } else if (d.avaliar) mostrar('avaliar');
+  else if (d.oferta) {
+    const o = d.oferta;
+    $('oferta-dados').textContent = o.nome + ' • nota ' + o.nota +
+      (o.distancia != null ? '\nA cerca de ' + o.distancia + ' m' : '') +
+      (o.referencia ? '\nReferência: ' + o.referencia : '');
+    mostrar('oferta','painel');
+  } else mostrar('painel');
+}
+async function enviarPosicao(){
+  if (posicao && dados && dados.aprovado && dados.status !== 'offline')
+    await db.rpc('enviar_localizacao', { p_lat: posicao.latitude, p_lng: posicao.longitude });
+}
+// relógio fixo: uma consulta travada em segundo plano não para as próximas
+async function ciclo(){ try { await enviarPosicao(); await atualizar(); } catch { erro('Falha de conexão.'); } }
+function comecar(){
+  if (rodando) return; rodando = true;
+  navigator.geolocation.watchPosition(p => posicao = p.coords,
+    () => erro('Permita o acesso à localização e recarregue a página.'), { enableHighAccuracy: true });
+  setInterval(ciclo, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ciclo(); });
+  ciclo();
+}
+async function telaAcesa(){ try { await navigator.wakeLock.request('screen'); } catch {} }
+
+async function iniciar(){
+  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
+  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace('./');
+  await exigirFoto(db, session.user.id, 'mototaxistas');
+  comecar();
+}
+document.addEventListener('click', () => {
+  if (!somLiberado) testarSom();
+  telaAcesa();
+});
+$('som').onclick = e => { e.stopPropagation(); testarSom(); };
+estadoSom();
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
+  erro(); await rpc('mudar_status', { p_status: b.dataset.s }); atualizar();
+});
+$('aceitar').onclick = async () => {
+  const r = await rpc('aceitar', { p_chamado: dados.oferta.id });
+  if (r.data === false) erro('Este chamado não está mais disponível.'); else if (!r.error) erro();
+  atualizar();
+};
+$('recusar').onclick = async () => { await rpc('recusar', { p_chamado: dados.oferta.id }); atualizar(); };
+$('cheguei').onclick = async () => {
+  const id = dados.corrida.id, r = await rpc('cheguei', { p_chamado: id });
+  if (!r.error) { avisado = id; erro(); }
+  atualizar();
+};
+$('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
+for (let n = 1; n <= 5; n++) {
+  const b = document.createElement('button');
+  b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
+  b.onclick = async () => { await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: n }); atualizar(); };
+  $('estrelas').appendChild(b);
+}
+$('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
+iniciar();
+</script>
+</body>
+</html>

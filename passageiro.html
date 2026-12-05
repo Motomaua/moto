@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoMauá</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#17181a}
+main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
+section{display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+h1{margin:0;font-size:28px}
+input,button{font:inherit;font-size:18px;min-height:52px;border-radius:12px;box-sizing:border-box}
+input{border:1px solid #70747a;padding:0 14px;width:100%}
+button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
+.principal{background:#ffc400;border:0;font-weight:800}
+#chamar{width:230px;height:230px;border-radius:50%;font-size:30px;align-self:center;margin-top:24px}
+#estrelas{display:flex;justify-content:space-between}
+#estrelas button{border:0;font-size:42px;color:#8a6100;padding:0}
+#erro{color:#a40000}
+</style>
+</head>
+<body>
+<main>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 3)</small></div>
+<p id="erro" role="alert" hidden></p>
+<p id="carregando">Carregando…</p>
+<section id="inicio" hidden>
+  <h1>Precisa de um mototáxi?</h1>
+  <input id="referencia" placeholder="Ponto de referência (opcional)" aria-label="Ponto de referência">
+  <button class="principal" id="chamar">CHAMAR</button>
+</section>
+<section id="procurando" hidden>
+  <h1>Procurando mototaxista…</h1>
+  <p id="demora" hidden>Está demorando mais que o normal. Você pode esperar ou cancelar.</p>
+  <button class="cancelar">Cancelar chamado</button>
+</section>
+<section id="aceito" hidden>
+  <h1 id="titulo">Mototaxista a caminho</h1>
+  <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
+  <p id="dados" style="white-space:pre-line;font-size:20px"></p>
+  <p>Confira o colete e a placa. O valor é combinado com ele.</p>
+  <button class="cancelar">Cancelar chamado</button>
+</section>
+<section id="avaliar" hidden>
+  <h1>Avalie o mototaxista</h1>
+  <div id="estrelas"></div>
+  <button id="pular">Agora não</button>
+</section>
+<button id="sair">Sair da conta</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
+<script>
+const $ = id => document.getElementById(id);
+let db, chamado = null, audio, avisado;
+function apitar(){
+  if (navigator.vibrate) navigator.vibrate([400,200,400]);
+  if (!audio) return;
+  [0, 0.4, 0.8].forEach(t => { const o = audio.createOscillator(); o.frequency.value = 1000;
+    o.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.25); });
+}
+// o navegador só libera som depois de um toque
+document.addEventListener('click', () => { try { audio = audio || new AudioContext(); audio.resume(); } catch {} });
+const telas = ['inicio','procurando','aceito','avaliar'];
+function mostrar(t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = x !== t); }
+function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
+function ler(){ try { return localStorage.getItem('pulado'); } catch { return null; } }
+let pulado = ler();
+
+async function atualizar(){
+  const { data, error } = await db.rpc('meu_chamado');
+  if (error) return erro('Falha de conexão: ' + error.message);
+  if ($('erro').textContent.startsWith('Falha')) erro();
+  chamado = data;
+  const s = data && data.situacao;
+  if (s === 'procurando') {
+    $('demora').hidden = Date.now() - new Date(data.criado_em) < 120000;
+    mostrar('procurando');
+  } else if (s === 'aceito') {
+    $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
+    mostrar('aceito');
+    $('titulo').textContent = data.chegou ? '📍 O mototaxista chegou!' : 'Mototaxista a caminho';
+    $('titulo').style.background = data.chegou ? '#ffc400' : '';
+    if (data.chegou && avisado !== data.id) { avisado = data.id; apitar(); }
+    mostrarFoto(db, $('foto'), data.moto_id);
+  } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
+    mostrar('avaliar');
+  } else mostrar('inicio');
+}
+// Relógio fixo: uma consulta travada (aba em segundo plano) não para as próximas
+let relogio;
+function ciclo(){
+  if (relogio) return;
+  const agora = () => atualizar().catch(() => erro('Falha de conexão.'));
+  relogio = setInterval(agora, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) agora(); });
+  window.addEventListener('pageshow', agora);
+  agora();
+}
+
+async function iniciar(){
+  if (!window.supabase) { $('carregando').hidden = true; return erro('Sem internet. Recarregue a página.'); }
+  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace('./');
+  const r = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
+  if (r.error) { $('carregando').hidden = true; return erro(r.error.message); }
+  if (!r.data) return location.replace('./');
+  await exigirFoto(db, session.user.id, 'passageiros');
+  ciclo();
+}
+
+$('chamar').onclick = () => {
+  erro();
+  if (!navigator.geolocation) return erro('Seu aparelho não informa a localização.');
+  $('chamar').disabled = true;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const r = await db.rpc('chamar', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude,
+      p_referencia: $('referencia').value.trim() || null });
+    $('chamar').disabled = false;
+    if (r.error) return erro(r.error.message);
+    atualizar();
+  }, () => { $('chamar').disabled = false; erro('Permita o acesso à localização para chamar.'); },
+  { enableHighAccuracy: true, timeout: 15000 });
+};
+document.querySelectorAll('.cancelar').forEach(b => b.onclick = async () => {
+  const r = await db.rpc('cancelar', { p_chamado: chamado.id });
+  if (r.error) return erro(r.error.message);
+  atualizar();
+});
+for (let n = 1; n <= 5; n++) {
+  const b = document.createElement('button');
+  b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
+  b.onclick = async () => {
+    const r = await db.rpc('avaliar', { p_chamado: chamado.id, p_estrelas: n });
+    if (r.error) return erro(r.error.message);
+    atualizar();
+  };
+  $('estrelas').appendChild(b);
+}
+$('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };
+$('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
+iniciar();
+</script>
+</body>
+</html>
