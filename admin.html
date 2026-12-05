@@ -26,6 +26,10 @@ a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 <div id="resumo" class="cartao"></div>
 <details><summary>Por mototaxista</summary><div id="por-moto" class="cartao"></div></details>
 <details><summary>Últimas chamadas e avaliações</summary><div id="ultimas" class="cartao"></div></details>
+<h2>Passageiros</h2>
+<input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro" style="font:inherit;min-height:48px">
+<div id="passageiros"></div>
+<details><summary>Comentários das avaliações</summary><div id="comentarios" class="cartao"></div></details>
 <h2>Redefinir senha</h2>
 <input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric" style="font:inherit;min-height:48px">
 <input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off" style="font:inherit;min-height:48px">
@@ -59,8 +63,38 @@ async function relatorio(){
   $('por-moto').textContent = d.motos.map(m => `${m.nome} (colete ${m.colete})\nAceitas ${m.aceitas} • Finalizadas ${m.finalizadas} • Rejeitadas ${m.rejeitadas} • Nota ${m.nota}`).join('\n\n') || 'Nenhum.';
   $('ultimas').textContent = d.ultimas.map(c => `${c.quando} • ${c.situacao}\n${c.passageiro} → ${c.moto ?? 'sem mototaxista'}\nNota do mototaxista: ${c.nota_moto ?? '-'} • do passageiro: ${c.nota_passageiro ?? '-'}`).join('\n\n') || 'Nenhuma.';
 }
+let passageiros = [];
+function desenharPassageiros(){
+  const q = $('busca').value.trim().toLowerCase();
+  const lista = passageiros.filter(p => !q || (p.nome + ' ' + p.telefone + ' ' + p.cpf).toLowerCase().includes(q));
+  $('passageiros').replaceChildren(...lista.map(p => {
+    const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
+    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}`;
+    const f = document.createElement('img'); f.alt = 'Selfie de ' + p.nome; f.hidden = true;
+    f.style.cssText = 'display:block;width:120px;border-radius:10px;margin-top:8px';
+    if (p.tem_foto) mostrarFoto(db, f, p.id);
+    const a = document.createElement('div'); a.className = 'acoes';
+    a.append(botao(p.bloqueado ? 'Desbloquear' : 'Bloquear', p.bloqueado ? 'ok' : '', async () => {
+      if (!confirm((p.bloqueado ? 'Desbloquear ' : 'Bloquear ') + p.nome + '?')) return;
+      const r = await db.rpc('bloquear_passageiro', { p_id: p.id, p_bloqueado: !p.bloqueado });
+      if (r.error) return erro(r.error.message);
+      carregarPassageiros();
+    }));
+    c.append(f, a); return c;
+  }));
+  if (!lista.length) $('passageiros').textContent = 'Nenhum.';
+}
+async function carregarPassageiros(){
+  const r = await db.rpc('listar_passageiros');
+  if (r.error) return erro(r.error.message);
+  passageiros = r.data; desenharPassageiros();
+  const k = await db.rpc('listar_comentarios');
+  if (k.error) return erro(k.error.message);
+  $('comentarios').textContent = k.data.map(x => `${x.quando} • ${x.estrelas}★\n${x.autor === 'passageiro' ? x.passageiro + ' sobre ' + x.moto : x.moto + ' sobre ' + x.passageiro}\n"${x.comentario}"`).join('\n\n') || 'Nenhum.';
+}
 async function carregar(){
   relatorio();
+  carregarPassageiros();
   const r = await db.from('mototaxistas').select('*').order('criado_em');
   if (r.error) return erro(r.error.message);
   erro();
@@ -98,6 +132,7 @@ async function carregar(){
   if (adm.data !== true) return location.replace('./');
   $('atualizar').onclick = carregar;
   $('dias').onchange = relatorio;
+  $('busca').oninput = desenharPassageiros;
   $('redefinir').onclick = async () => {
     const cpf = $('r-cpf').value.replace(/\D/g,''), senha = $('r-senha').value;
     if (cpf.length !== 11 || senha.length < 8) return alert('Informe o CPF e uma senha com 8 ou mais caracteres.');

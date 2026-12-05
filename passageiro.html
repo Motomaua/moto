@@ -45,6 +45,8 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <section id="avaliar" hidden>
   <h1>Avalie o mototaxista</h1>
   <div id="estrelas"></div>
+  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
+  <button class="principal" id="enviar-nota">Enviar avaliação</button>
   <button id="pular">Agora não</button>
 </section>
 <button id="sair">Sair da conta</button>
@@ -53,7 +55,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, chamado = null, audio, avisado;
+let nota = 0, db, chamado = null, audio, avisado;
 function apitar(){
   if (navigator.vibrate) navigator.vibrate([400,200,400]);
   if (!audio) return;
@@ -130,14 +132,17 @@ document.querySelectorAll('.cancelar').forEach(b => b.onclick = async () => {
   if (r.error) return erro(r.error.message);
   atualizar();
 });
+function marcar(n){ nota = n; [...$('estrelas').children].forEach((b, i) => b.textContent = i < n ? '★' : '☆'); }
+$('enviar-nota').onclick = async () => {
+  if (!nota) return erro('Toque nas estrelas para dar a nota.');
+  const r = await db.rpc('avaliar', { p_chamado: chamado.id, p_estrelas: nota, p_comentario: $('comentario').value });
+  if (r.error) return erro(r.error.message);
+  erro(); marcar(0); $('comentario').value = ''; atualizar();
+};
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');
   b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
-  b.onclick = async () => {
-    const r = await db.rpc('avaliar', { p_chamado: chamado.id, p_estrelas: n });
-    if (r.error) return erro(r.error.message);
-    atualizar();
-  };
+  b.onclick = () => marcar(n);
   $('estrelas').appendChild(b);
 }
 $('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };

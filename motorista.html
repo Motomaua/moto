@@ -24,7 +24,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 6)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 7)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
@@ -51,14 +51,16 @@ p{margin:0;font-size:18px;white-space:pre-line}
   <button class="amarelo" id="cheguei">📍 Cheguei</button>
   <button class="verde" id="finalizar">Finalizar corrida</button>
 </section>
-<section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div></section>
+<section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div>
+  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
+  <button class="verde" id="enviar-nota">Enviar avaliação</button></section>
 <button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, dados, posicao, audio, avisado, rodando = false;
+let db, dados, posicao, audio, avisado, nota = 0, rodando = false;
 const telas = ['espera','painel','oferta','corrida','avaliar'];
 function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
 function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
@@ -168,10 +170,17 @@ $('cheguei').onclick = async () => {
   atualizar();
 };
 $('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
+function marcar(n){ nota = n; [...$('estrelas').children].forEach((b, i) => b.textContent = i < n ? '★' : '☆'); }
+$('enviar-nota').onclick = async () => {
+  if (!nota) return erro('Toque nas estrelas para dar a nota.');
+  const r = await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: nota, p_comentario: $('comentario').value });
+  if (r.error) return;
+  erro(); marcar(0); $('comentario').value = ''; atualizar();
+};
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');
   b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
-  b.onclick = async () => { await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: n }); atualizar(); };
+  b.onclick = () => marcar(n);
   $('estrelas').appendChild(b);
 }
 $('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
