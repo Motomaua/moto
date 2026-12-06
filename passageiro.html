@@ -22,7 +22,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 14)</small></div>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 15)</small></div>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
@@ -65,7 +65,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <section id="pagar" hidden style="border:2px solid #17181a;border-radius:12px;padding:14px">
   <strong style="font-size:20px">💸 Pagar com Pix</strong>
   <p style="margin:8px 0">Combine o valor com o mototaxista e pague direto a ele. O app não cobra a corrida.</p>
-  <img id="pixqr" alt="QR Code Pix do mototaxista" hidden style="width:100%;max-width:300px;align-self:center;border-radius:8px">
+  <p id="pixnome" style="margin:0;font-weight:800;font-size:20px"></p>
   <p id="pixchave" style="overflow-wrap:anywhere;font-weight:700"></p>
   <button id="copiar" hidden>Copiar chave Pix</button>
 </section>
@@ -122,10 +122,9 @@ async function atualizar(){
     ((s === 'aceito' && data.chegou) || (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado));
   $('pagar').hidden = !comPix;
   if (comPix) {
-    $('pixchave').textContent = data.pix_chave || '';
+    $('pixnome').textContent = data.pix_nome ? 'Nome: ' + data.pix_nome : '';
+    $('pixchave').textContent = data.pix_chave || 'O mototaxista vai mostrar o QR Code a você.';
     $('copiar').hidden = !data.pix_chave;
-    if (data.pix_qr) mostrarFoto(db, $('pixqr'), data.moto_id + '-pix');
-    else $('pixqr').hidden = true;
   }
   chamando = s === 'aceito' && data.chegou && !data.indo && !data.iniciada;
   conferirAlarme();

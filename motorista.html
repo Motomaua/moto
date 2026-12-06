@@ -24,7 +24,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 14)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 15)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
@@ -41,10 +41,11 @@ p{margin:0;font-size:18px;white-space:pre-line}
     <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
   <details id="pix" style="border:1px solid #888;border-radius:12px;padding:12px"><summary style="font-weight:700;font-size:18px">💸 Meu Pix para receber</summary>
     <p id="pix-estado" style="margin:10px 0"></p>
-    <p>1. Abra o app do seu banco, mostre o QR Code do seu Pix e tire um <b>print</b>.<br>2. Toque abaixo e escolha o print.</p>
+    <p style="margin-top:10px">O passageiro vê o nome e a chave e pode <b>copiar</b>:</p>
+    <input id="pix-nome" placeholder="Nome que aparece no Pix" aria-label="Nome do recebedor do Pix" maxlength="100">
+    <input id="pix-chave" placeholder="Chave Pix (CPF, telefone, e-mail…)" aria-label="Chave Pix" maxlength="400" style="margin-top:8px">
+    <p style="margin-top:10px"><b>QR Code (opcional):</b> abra o app do banco, mostre o QR Code do seu Pix, tire um <b>print</b> e escolha abaixo. Você mostra para o passageiro durante a corrida.</p>
     <input type="file" id="pix-arquivo" accept="image/*" aria-label="Imagem do QR Code do Pix" style="font:inherit">
-    <p style="margin-top:10px">Se quiser, escreva também sua chave Pix (CPF, telefone…):</p>
-    <input id="pix-chave" placeholder="Chave Pix (opcional)" aria-label="Chave Pix" maxlength="400">
     <button class="verde" id="pix-salvar" style="margin-top:10px;width:100%">Salvar Pix</button>
   </details>
 </section>
@@ -58,6 +59,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
   <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
   <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
   <button class="amarelo" id="cheguei">📍 Cheguei</button>
+  <button id="mostrar-qr" hidden style="background:#fff">📱 Mostrar meu QR Code Pix</button>
   <button id="desistir" hidden>↩️ Desistir desta corrida</button>
   <button id="cancelar-moto" hidden>❌ Passageiro não apareceu (cancelar)</button>
   <button class="verde" id="iniciar-corrida" hidden>▶️ Iniciar corrida</button>
@@ -66,6 +68,13 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div>
   <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
   <button class="verde" id="enviar-nota">Enviar avaliação</button></section>
+<div id="qr-tela" hidden style="position:fixed;inset:0;background:#fff;color:#17181a;z-index:9;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;overflow:auto">
+  <strong style="font-size:22px">Pague com Pix</strong>
+  <img id="qr-img" alt="QR Code Pix" hidden style="width:100%;max-width:360px;border-radius:8px">
+  <p id="qr-nome" style="color:#17181a;font-weight:800;font-size:20px;text-align:center"></p>
+  <p id="qr-chave" style="color:#17181a;overflow-wrap:anywhere;text-align:center"></p>
+  <button id="qr-fechar" style="width:100%;background:#ffc400">Fechar</button>
+</div>
 <button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -121,7 +130,7 @@ async function atualizar(){
   $('hoje').textContent = '✅ Corridas finalizadas hoje: ' + (d.hoje || 0);
   $('hoje').hidden = false;
   $('pix-estado').textContent = d.pix_qr || d.pix_chave ? '✅ Pix cadastrado. O passageiro vê quando você chega.' : '⚠️ Pix ainda não cadastrado.';
-  if (!pixCarregado) { pixCarregado = true; $('pix-chave').value = d.pix_chave || ''; }
+  if (!pixCarregado) { pixCarregado = true; $('pix-chave').value = d.pix_chave || ''; $('pix-nome').value = d.pix_nome || ''; }
   $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
   if (d.corrida) {
     const c = d.corrida;
@@ -134,6 +143,7 @@ async function atualizar(){
     $('finalizar').hidden = !c.iniciada;
     const falta = 180 - (c.espera || 0);
     $('desistir').hidden = c.iniciada;
+    $('mostrar-qr').hidden = !(d.pix_qr || d.pix_chave);
     $('cancelar-moto').hidden = !c.chegou || c.iniciada;
     $('cancelar-moto').disabled = falta > 0;
     $('cancelar-moto').textContent = falta > 0 ? '❌ Cancelar liberado em ' + Math.ceil(falta / 60) + ' min' : '❌ Passageiro não apareceu (cancelar)';
@@ -197,6 +207,12 @@ $('cheguei').onclick = async () => {
   if (!r.error) erro();
   atualizar();
 };
+$('mostrar-qr').onclick = () => {
+  $('qr-nome').textContent = dados.pix_nome || ''; $('qr-chave').textContent = dados.pix_chave || '';
+  if (dados.pix_qr) mostrarFoto(db, $('qr-img'), session_id + '-pix'); else $('qr-img').hidden = true;
+  $('qr-tela').hidden = false;
+};
+$('qr-fechar').onclick = () => $('qr-tela').hidden = true;
 $('desistir').onclick = async () => {
   if (!confirm('Desistir desta corrida? O chamado vai para outro mototaxista e o passageiro será avisado. Desistir muitas vezes no dia faz você perder prioridade.')) return;
   const r = await rpc('desistir_corrida', { p_chamado: dados.corrida.id });
@@ -230,7 +246,8 @@ for (let n = 1; n <= 5; n++) {
 }
 $('pix-salvar').onclick = async () => {
   erro(); const arq = $('pix-arquivo').files[0]; let temQr = !!(dados && dados.pix_qr);
-  if (!arq && !temQr && !$('pix-chave').value.trim()) return erro('Escolha a imagem do QR Code ou escreva sua chave Pix.');
+  if (!arq && !temQr && !$('pix-chave').value.trim()) return erro('Escreva sua chave Pix ou escolha a imagem do QR Code.');
+  if ($('pix-chave').value.trim() && !$('pix-nome').value.trim()) return erro('Escreva também o nome que aparece no Pix.');
   $('pix-salvar').disabled = true;
   try {
     if (arq) {
@@ -243,7 +260,7 @@ $('pix-salvar').onclick = async () => {
       if (e.error) throw e.error;
       temQr = true;
     }
-    const r = await rpc('salvar_pix', { p_chave: $('pix-chave').value, p_qr: temQr });
+    const r = await rpc('salvar_pix', { p_nome: $('pix-nome').value, p_chave: $('pix-chave').value, p_qr: temQr });
     if (!r.error) { $('pix-arquivo').value = ''; $('pix-estado').textContent = '✅ Pix salvo.'; }
   } catch (x) { erro('Não deu certo: ' + x.message); }
   $('pix-salvar').disabled = false; atualizar();
