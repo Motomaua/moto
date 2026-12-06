@@ -22,7 +22,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 8)</small></div>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 10)</small></div>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
@@ -115,7 +115,12 @@ async function atualizar(){
     mostrarFoto(db, $('foto'), data.moto_id);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');
-  } else mostrar('inicio');
+  } else {
+    mostrar('inicio');
+    if (s === 'cancelado' && data.cancelado_por === 'mototaxista' && data.cancelado_em && Date.now() - new Date(data.cancelado_em) < 600000)
+      erro('O mototaxista cancelou porque você não apareceu. Se ainda precisa, chame de novo.');
+    else if ($('erro').textContent.startsWith('O mototaxista cancelou')) erro();
+  }
 }
 // Relógio fixo: uma consulta travada (aba em segundo plano) não para as próximas
 let relogio;

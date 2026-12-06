@@ -24,7 +24,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 8)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 10)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
@@ -50,6 +50,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
   <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
   <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
   <button class="amarelo" id="cheguei">📍 Cheguei</button>
+  <button id="cancelar-moto" hidden>❌ Passageiro não apareceu (cancelar)</button>
   <button class="verde" id="iniciar-corrida" hidden>▶️ Iniciar corrida</button>
   <button class="verde" id="finalizar" hidden>Finalizar corrida</button>
 </section>
@@ -120,6 +121,10 @@ async function atualizar(){
     $('cheguei').hidden = c.chegou;
     $('iniciar-corrida').hidden = !c.chegou || c.iniciada;
     $('finalizar').hidden = !c.iniciada;
+    const falta = 180 - (c.espera || 0);
+    $('cancelar-moto').hidden = !c.chegou || c.iniciada;
+    $('cancelar-moto').disabled = falta > 0;
+    $('cancelar-moto').textContent = falta > 0 ? '❌ Cancelar liberado em ' + Math.ceil(falta / 60) + ' min' : '❌ Passageiro não apareceu (cancelar)';
     $('indo').hidden = !c.chegou || c.iniciada;
     $('indo').textContent = c.indo ? '🚶 O passageiro está indo!' : '⏳ Passageiro avisado. Aguardando resposta…';
     if (c.indo && !c.iniciada && avisado !== c.id) { avisado = c.id; testarSom(); if (navigator.vibrate) navigator.vibrate([400,200,400]); }
@@ -176,6 +181,12 @@ $('aceitar').onclick = async () => {
 $('recusar').onclick = async () => { await rpc('recusar', { p_chamado: dados.oferta.id }); atualizar(); };
 $('cheguei').onclick = async () => {
   const r = await rpc('cheguei', { p_chamado: dados.corrida.id });
+  if (!r.error) erro();
+  atualizar();
+};
+$('cancelar-moto').onclick = async () => {
+  if (!confirm('Cancelar porque o passageiro não apareceu?')) return;
+  const r = await rpc('cancelar_moto', { p_chamado: dados.corrida.id });
   if (!r.error) erro();
   atualizar();
 };
