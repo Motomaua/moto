@@ -4,65 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotoMauá Administrador</title>
-<style>
-body{margin:0;font-family:system-ui,sans-serif;color:#17181a;background:#fff}
-main{max-width:480px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:12px}
-h2{margin:12px 0 0;font-size:20px}
-.cartao{border:1px solid #bbb;border-radius:12px;padding:14px;white-space:pre-line;overflow-wrap:anywhere}
-button,a{font:inherit;font-size:17px;min-height:48px;border-radius:10px;border:1px solid #17181a;background:#fff;color:#17181a;font-weight:700}
-a{display:flex;align-items:center;justify-content:center;text-decoration:none}
-.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.ok{background:#7be0a0;border-color:#7be0a0}
-#erro{color:#a40000}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=17">
+<meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 16)</small>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Administrador</small></div><span class="versao">teste 17</span></header>
 <p id="erro" role="alert" hidden></p>
 <button id="atualizar">Atualizar lista</button>
 <h2>Comentários das avaliações</h2>
 <div id="comentarios" class="cartao">Carregando…</div>
 <h2>Mensalidades a cobrar</h2>
-<div id="cobrar" class="cartao" style="white-space:normal">Carregando…</div>
+<div id="cobrar" class="cartao lista">Carregando…</div>
 <details><summary>Meu Pix para receber as mensalidades</summary>
-<div class="cartao" style="display:flex;flex-direction:column;gap:10px;white-space:normal">
-  <input id="mp-nome" placeholder="Nome que aparece no seu Pix" aria-label="Nome do Pix" style="font:inherit;min-height:48px">
-  <input id="mp-chave" placeholder="Sua chave Pix" aria-label="Chave Pix" style="font:inherit;min-height:48px">
-  <input id="mp-valor" placeholder="Valor da mensalidade (ex.: 29,90)" aria-label="Valor" inputmode="decimal" style="font:inherit;min-height:48px">
-  <input id="mp-faltas" placeholder="Faltas para bloquear passageiro (ex.: 3)" aria-label="Faltas para bloquear" inputmode="numeric" style="font:inherit;min-height:48px">
+<div class="cartao form">
+  <input id="mp-nome" placeholder="Nome que aparece no seu Pix" aria-label="Nome do Pix">
+  <input id="mp-chave" placeholder="Sua chave Pix" aria-label="Chave Pix">
+  <input id="mp-valor" placeholder="Valor da mensalidade (ex.: 29,90)" aria-label="Valor" inputmode="decimal">
+  <input id="mp-faltas" placeholder="Faltas para bloquear passageiro (ex.: 3)" aria-label="Faltas para bloquear" inputmode="numeric">
   <button id="mp-salvar" class="ok">Salvar</button>
 </div></details>
 <h2>Área de atendimento</h2>
-<div class="cartao" style="display:flex;flex-direction:column;gap:10px;white-space:normal">
-  <p id="area-estado" style="margin:0"></p>
+<div class="cartao form">
+  <p id="area-estado"></p>
   <button id="area-aqui">📍 Usar minha localização como centro</button>
-  <input id="area-lat" placeholder="Latitude do centro" aria-label="Latitude" inputmode="decimal" style="font:inherit;min-height:48px">
-  <input id="area-lng" placeholder="Longitude do centro" aria-label="Longitude" inputmode="decimal" style="font:inherit;min-height:48px">
-  <input id="area-raio" placeholder="Raio em metros (ex.: 2000)" aria-label="Raio em metros" inputmode="numeric" style="font:inherit;min-height:48px">
-  <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="area-ativa" style="width:28px;height:28px"> <span>Só aceitar chamados dentro da área</span></label>
+  <input id="area-lat" placeholder="Latitude do centro" aria-label="Latitude" inputmode="decimal">
+  <input id="area-lng" placeholder="Longitude do centro" aria-label="Longitude" inputmode="decimal">
+  <input id="area-raio" placeholder="Raio em metros (ex.: 2000)" aria-label="Raio em metros" inputmode="numeric">
+  <label><input type="checkbox" id="area-ativa"> <span>Só aceitar chamados dentro da área</span></label>
   <button id="area-salvar" class="ok">Salvar área</button>
 </div>
 <h2>Relatório</h2>
-<select id="dias" aria-label="Período" style="font:inherit;min-height:48px"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
+<select id="dias" aria-label="Período"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
 <div id="resumo" class="cartao"></div>
 <details><summary>Por mototaxista</summary><div id="por-moto" class="cartao"></div></details>
 <details><summary>Últimas chamadas e avaliações</summary><div id="ultimas" class="cartao"></div></details>
 <h2>Passageiros</h2>
-<input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro" style="font:inherit;min-height:48px">
+<input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro">
 <div id="passageiros"></div>
 <h2>Redefinir senha</h2>
-<input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric" style="font:inherit;min-height:48px">
-<input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off" style="font:inherit;min-height:48px">
+<input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric">
+<input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off">
 <button id="redefinir">Redefinir senha</button>
 <h2>Aguardando aprovação</h2><div id="pendentes"></div>
 <h2>Aprovados</h2><div id="aprovados"></div>
 <h2>Recusados ou bloqueados</h2><div id="bloqueados"></div>
-<a href="passageiro.html">Usar como passageiro (se tiver cadastro)</a>
+<a class="botao" href="passageiro.html">Usar como passageiro (se tiver cadastro)</a>
 <button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=5"></script>
+<script src="comum.js?v=17"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db;
@@ -132,12 +125,12 @@ function desenharCobranca(lista){
   const alvo = $('cobrar'); alvo.replaceChildren();
   if (!devedores.length) return alvo.textContent = 'Ninguém vence nos próximos 7 dias.';
   devedores.forEach(m => {
-    const d = diasPara(m.pago_ate), l = document.createElement('div'); l.style.cssText = 'border-top:1px solid #ddd;padding:10px 0;white-space:pre-line';
+    const d = diasPara(m.pago_ate), l = document.createElement('div'); l.style.cssText = 'border-top:1px solid #2e2e33;padding:10px 0;white-space:pre-line';
     l.textContent = `${m.nome} (colete ${m.colete})\n${d < 0 ? 'VENCIDO há ' + (-d) + ' dia(s)' : d === 0 ? 'Vence hoje' : 'Vence em ' + d + ' dia(s)'} • ${m.pago_ate.split('-').reverse().join('/')}`;
     const msg = `Olá, ${m.nome.split(' ')[0]}! Sua mensalidade do MotoMauá (R$ ${Number(configPix.valor).toFixed(2).replace('.', ',')}) ${d < 0 ? 'está vencida' : 'vence em ' + d + ' dia(s)'}.` +
       (configPix.chave ? ` Pix: ${configPix.chave}${configPix.nome ? ' (' + configPix.nome + ')' : ''}.` : '') + ' Depois de pagar, me avise por aqui.';
     const a = document.createElement('a'); a.href = 'https://wa.me/55' + m.telefone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
-    a.target = '_blank'; a.rel = 'noopener'; a.textContent = '💬 Cobrar no WhatsApp'; a.style.marginTop = '8px';
+    a.className = 'botao'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '💬 Cobrar no WhatsApp'; a.style.marginTop = '8px';
     const b = botao('Recebi R$ ' + Number(configPix.valor).toFixed(2).replace('.', ','), 'ok', async () => {
       if (!confirm('Registrar 1 mês pago para ' + m.nome + '?')) return;
       const p = await db.rpc('registrar_pagamento', { p_moto: m.id });

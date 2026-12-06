@@ -37,3 +37,35 @@ function cpfValido(c) {
     return (s * 10) % 11 % 10 === +c[n];
   });
 }
+
+// ---------- Mapa em tempo real (Leaflet + OpenStreetMap)
+// Para muito movimento, troque TILES por um serviço com chave (ex.: MapTiler)
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+function distanciaM(a, b, c, d) {
+  const r = x => x * Math.PI / 180, h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+function textoDistancia(m) { return m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+function minutosAte(m) { return Math.max(1, Math.round(m / 300)); } // ~18 km/h no bairro
+// id: elemento do mapa; devolve null se a biblioteca não carregou (a tela segue sem mapa)
+function criarMapa(id, emojiAlvo, emojiMoto) {
+  const el = document.getElementById(id);
+  if (!window.L || !el) return null;
+  const mapa = L.map(el, { zoomControl: false, attributionControl: true }).setView([-3.13, -59.94], 16);
+  L.tileLayer(TILES, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  const pino = (classe, emoji) => L.divIcon({ html: '<div class="pino ' + classe + '">' + emoji + '</div>', className: '', iconSize: [38, 38], iconAnchor: [19, 19] });
+  let alvo = null, moto = null;
+  return {
+    atualizar(a, m) { // a e m: {lat, lng} ou null
+      if (a && !alvo) alvo = L.marker([a.lat, a.lng], { icon: pino('pessoa', emojiAlvo) }).addTo(mapa);
+      else if (a) alvo.setLatLng([a.lat, a.lng]);
+      if (m && !moto) moto = L.marker([m.lat, m.lng], { icon: pino('moto', emojiMoto) }).addTo(mapa);
+      else if (m) moto.setLatLng([m.lat, m.lng]);
+      else if (moto) { mapa.removeLayer(moto); moto = null; }
+      mapa.invalidateSize();
+      const pts = [a, m].filter(Boolean).map(p => [p.lat, p.lng]);
+      if (pts.length > 1) mapa.fitBounds(pts, { padding: [46, 46], maxZoom: 17, animate: false });
+      else if (pts.length) mapa.setView(pts[0], 16, { animate: false });
+    }
+  };
+}

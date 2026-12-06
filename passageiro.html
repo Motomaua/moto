@@ -4,77 +4,81 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotoMauá</title>
-<style>
-body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#17181a}
-main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
-section{display:flex;flex-direction:column;gap:14px}
-[hidden]{display:none!important}
-h1{margin:0;font-size:28px}
-input,button{font:inherit;font-size:18px;min-height:52px;border-radius:12px;box-sizing:border-box}
-input{border:1px solid #70747a;padding:0 14px;width:100%}
-button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
-.principal{background:#ffc400;border:0;font-weight:800}
-#chamar{width:230px;height:230px;border-radius:50%;font-size:30px;align-self:center;margin-top:24px}
-#estrelas{display:flex;justify-content:space-between}
-#estrelas button{border:0;font-size:42px;color:#8a6100;padding:0}
-#erro{color:#a40000}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="estilo.css?v=17">
+<meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 15)</small></div>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Passageiro</small></div><span class="versao">teste 17</span></header>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
   <h1>Precisa de um mototáxi?</h1>
   <input id="referencia" placeholder="Ponto de referência (opcional)" aria-label="Ponto de referência">
   <button class="principal" id="chamar">CHAMAR</button>
-  <details id="favs" style="border:1px solid #70747a;border-radius:12px;padding:12px"><summary style="font-weight:700;font-size:18px">⭐ Meus preferidos <span id="fav-n">(0/5)</span></summary>
-    <p style="margin:8px 0">Quando você chamar, os preferidos que estiverem <b>livres</b> recebem o chamado primeiro.</p>
-    <div id="fav-lista" style="display:flex;flex-direction:column;gap:8px"></div>
-    <p style="margin:10px 0 6px">Adicionar pelo número do colete:</p>
+  <details id="favs"><summary>⭐ Meus preferidos <span id="fav-n">(0/5)</span></summary>
+    <p>Quando você chamar, os preferidos que estiverem <b>livres</b> recebem o chamado primeiro.</p>
+    <div id="fav-lista"></div>
+    <p>Adicionar pelo número do colete:</p>
     <input id="fav-colete" placeholder="Número do colete" aria-label="Número do colete">
-    <button id="fav-add" style="margin-top:8px;width:100%">Adicionar</button>
-    <p id="fav-msg" role="status" style="margin:8px 0 0"></p>
+    <button id="fav-add">Adicionar</button>
+    <p id="fav-msg" role="status"></p>
   </details>
 </section>
 <section id="procurando" hidden>
+  <div class="buscando" role="status" aria-label="Procurando"></div>
   <h1>Procurando mototaxista…</h1>
-  <p id="troca" hidden style="background:#ffc400;padding:12px;border-radius:12px;font-weight:700">🔄 O mototaxista anterior cancelou. Estamos procurando outro para você.</p>
+  <p id="troca" hidden>🔄 O mototaxista anterior cancelou. Estamos procurando outro para você.</p>
   <p id="demora" hidden>Está demorando mais que o normal. Você pode esperar ou cancelar.</p>
   <button class="cancelar">Cancelar chamado</button>
 </section>
 <section id="aceito" hidden>
-  <p id="novo" hidden style="background:#ffc400;padding:12px;border-radius:12px;font-weight:700;margin:0">🔄 Seu mototaxista foi trocado. Confira os dados do novo.</p>
+  <p id="novo" hidden>🔄 Seu mototaxista foi trocado. Confira os dados do novo.</p>
   <h1 id="titulo">Mototaxista a caminho</h1>
-  <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
-  <button class="principal" id="indo" style="min-height:90px;font-size:28px" hidden>🚶 ESTOU INDO</button>
+  <div id="mapa" class="mapa" hidden></div>
+  <p id="trajeto" class="trajeto" hidden></p>
+  <img alt="Foto do mototaxista" hidden id="foto">
+  <button class="principal" id="indo" hidden>🚶 ESTOU INDO</button>
   <button id="ouvir" hidden>🔔 Toque para ouvir o alarme</button>
-  <p id="dados" style="white-space:pre-line;font-size:20px"></p>
+  <p id="dados"></p>
   <p>Confira o colete e a placa. O valor é combinado com ele.</p>
   <button class="cancelar">Cancelar chamado</button>
 </section>
 <section id="avaliar" hidden>
   <h1>Avalie o mototaxista</h1>
   <div id="estrelas"></div>
-  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
+  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário"></textarea>
   <button class="principal" id="enviar-nota">Enviar avaliação</button>
   <button id="favoritar">⭐ Adicionar aos meus preferidos</button>
   <button id="pular">Agora não</button>
 </section>
-<section id="pagar" hidden style="border:2px solid #17181a;border-radius:12px;padding:14px">
-  <strong style="font-size:20px">💸 Pagar com Pix</strong>
-  <p style="margin:8px 0">Combine o valor com o mototaxista e pague direto a ele. O app não cobra a corrida.</p>
-  <p id="pixnome" style="margin:0;font-weight:800;font-size:20px"></p>
-  <p id="pixchave" style="overflow-wrap:anywhere;font-weight:700"></p>
+<section id="pagar" hidden>
+  <strong>💸 Pagar com Pix</strong>
+  <p>Combine o valor com o mototaxista e pague direto a ele. O app não cobra a corrida.</p>
+  <p id="pixnome"></p>
+  <p id="pixchave"></p>
   <button id="copiar" hidden>Copiar chave Pix</button>
 </section>
 <button id="sair">Sair da conta</button>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=5"></script>
+<script src="comum.js?v=17"></script>
 <script>
 const $ = id => document.getElementById(id);
+let mapaPass = null;
+function desenharTrajeto(d){
+  const temMoto = d.moto_lat != null && d.moto_seg != null && d.moto_seg < 45;
+  const dist = temMoto ? distanciaM(d.moto_lat, d.moto_lng, d.lat, d.lng) : null;
+  $('trajeto').hidden = false;
+  $('trajeto').innerHTML = !temMoto ? '📡 Aguardando a localização do mototaxista…'
+    : d.chegou ? '📍 Ele chegou ao seu ponto' : `🏍️ A ${textoDistancia(dist)} de você<small>chega em cerca de ${minutosAte(dist)} min</small>`;
+  if (!mapaPass) { $('mapa').hidden = false; mapaPass = criarMapa('mapa', '🙂', '🏍️'); if (!mapaPass) $('mapa').hidden = true; }
+  if (mapaPass) { $('mapa').hidden = false; mapaPass.atualizar({ lat: d.lat, lng: d.lng }, temMoto ? { lat: d.moto_lat, lng: d.moto_lng } : null); }
+}
 let avaliandoId = null, nota = 0, db, chamado = null;
 function criarAlarme(){
   const taxa = 8000, n = taxa, b = new DataView(new ArrayBuffer(44 + n * 2));
@@ -139,8 +143,9 @@ async function atualizar(){
     $('indo').hidden = !chamando;
     $('novo').hidden = !(data.trocas > 0);
     document.querySelector('#aceito .cancelar').hidden = data.iniciada;
-    $('titulo').style.background = chamando ? '#ffc400' : '';
+    $('titulo').style.cssText = chamando ? 'background:#ffc400;color:#111;padding:10px 14px;border-radius:12px' : '';
     mostrarFoto(db, $('foto'), data.moto_id);
+    desenharTrajeto(data);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');
     if (avaliandoId !== data.id) { avaliandoId = data.id; $('favoritar').textContent = '⭐ Adicionar aos meus preferidos'; }

@@ -4,38 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotoMauá Piloto</title>
-<style>
-body{margin:0;font-family:system-ui,sans-serif;background:#17181a;color:#fff}
-main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
-section{display:flex;flex-direction:column;gap:14px}
-[hidden]{display:none!important}
-h1{margin:0;font-size:28px}
-input,button,a.botao{font:inherit;font-size:18px;min-height:56px;border-radius:12px;box-sizing:border-box}
-input{border:1px solid #888;padding:0 14px;width:100%}
-button,a.botao{border:0;background:#d5d7da;color:#17181a;font-weight:700}
-a.botao{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#fff}
-.amarelo{background:#ffc400}.verde{background:#7be0a0}
-#botoes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#estrelas{display:flex;justify-content:space-between}
-#estrelas button{background:none;color:#ffc400;font-size:42px;padding:0}
-p{margin:0;font-size:18px;white-space:pre-line}
-#erro{color:#ff9d9d}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="estilo.css?v=17">
+<meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 16)</strong>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Piloto</small></div><span class="versao">teste 17</span></header>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
 <p id="mensalidade"></p>
-<section id="cobranca" hidden style="background:#ffc400;color:#17181a;border-radius:12px;padding:14px">
-  <strong id="cob-titulo" style="font-size:19px"></strong>
-  <p id="cob-dados" style="color:#17181a;margin:8px 0"></p>
-  <button id="cob-copiar" style="width:100%;margin-bottom:8px">Copiar chave Pix</button>
+<section id="cobranca" hidden>
+  <strong id="cob-titulo"></strong>
+  <p id="cob-dados"></p>
+  <button id="cob-copiar">Copiar chave Pix</button>
   <a class="botao" id="cob-avisar" target="_blank" rel="noopener">💬 Já paguei, avisar no WhatsApp</a>
 </section>
-<p id="hoje" style="font-size:22px;font-weight:800;color:#7be0a0" hidden></p>
+<p id="hoje" hidden></p>
 <section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
 <section id="painel" hidden>
   <p id="status"></p>
@@ -45,46 +33,49 @@ p{margin:0;font-size:18px;white-space:pre-line}
     <button data-s="offline">Offline</button>
   </div>
     <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
-  <details id="pix" style="border:1px solid #888;border-radius:12px;padding:12px"><summary style="font-weight:700;font-size:18px">💸 Meu Pix para receber</summary>
-    <p id="pix-estado" style="margin:10px 0"></p>
-    <p style="margin-top:10px">O passageiro vê o nome e a chave e pode <b>copiar</b>:</p>
+  <details id="pix"><summary>💸 Meu Pix para receber</summary>
+    <p id="pix-estado"></p>
+    <p>O passageiro vê o nome e a chave e pode <b>copiar</b>:</p>
     <input id="pix-nome" placeholder="Nome que aparece no Pix" aria-label="Nome do recebedor do Pix" maxlength="100">
-    <input id="pix-chave" placeholder="Chave Pix (CPF, telefone, e-mail…)" aria-label="Chave Pix" maxlength="400" style="margin-top:8px">
-    <p style="margin-top:10px"><b>QR Code (opcional):</b> abra o app do banco, mostre o QR Code do seu Pix, tire um <b>print</b> e escolha abaixo. Você mostra para o passageiro durante a corrida.</p>
-    <input type="file" id="pix-arquivo" accept="image/*" aria-label="Imagem do QR Code do Pix" style="font:inherit">
-    <button class="verde" id="pix-salvar" style="margin-top:10px;width:100%">Salvar Pix</button>
+    <input id="pix-chave" placeholder="Chave Pix (CPF, telefone, e-mail…)" aria-label="Chave Pix" maxlength="400">
+    <p><b>QR Code (opcional):</b> abra o app do banco, mostre o QR Code do seu Pix, tire um <b>print</b> e escolha abaixo. Você mostra para o passageiro durante a corrida.</p>
+    <input type="file" id="pix-arquivo" accept="image/*" aria-label="Imagem do QR Code do Pix">
+    <button class="verde" id="pix-salvar">Salvar Pix</button>
   </details>
 </section>
 <section id="oferta" hidden>
   <h1>Novo chamado!</h1><p id="oferta-dados"></p>
-  <button class="amarelo" id="aceitar" style="min-height:80px;font-size:26px">ACEITAR</button>
+  <button class="amarelo" id="aceitar">ACEITAR</button>
   <button id="recusar">Recusar</button>
 </section>
 <section id="corrida" hidden>
-  <h1 id="corrida-titulo">Buscar passageiro</h1><p id="indo" class="verde" style="color:#17181a;padding:14px;font-weight:800" hidden></p><img alt="Foto do passageiro" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto"><p id="corrida-dados"></p>
-  <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
+  <h1 id="corrida-titulo">Buscar passageiro</h1><p id="indo" class="verde" hidden></p><img alt="Foto do passageiro" hidden id="foto"><p id="corrida-dados"></p>
+  <p id="alerta" class="amarelo" hidden>Você está a caminho? O chamado pode ser repassado.</p>
+  <div id="mapa-corrida" class="mapa"></div>
+  <p id="trajeto" class="trajeto"></p>
   <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
   <button class="amarelo" id="cheguei">📍 Cheguei</button>
-  <button id="mostrar-qr" hidden style="background:#fff">📱 Mostrar meu QR Code Pix</button>
+  <button id="mostrar-qr" hidden>📱 Mostrar meu QR Code Pix</button>
   <button id="desistir" hidden>↩️ Desistir desta corrida</button>
   <button id="cancelar-moto" hidden>❌ Passageiro não apareceu (cancelar)</button>
   <button class="verde" id="iniciar-corrida" hidden>▶️ Iniciar corrida</button>
   <button class="verde" id="finalizar" hidden>Finalizar corrida</button>
 </section>
 <section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div>
-  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
+  <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário"></textarea>
   <button class="verde" id="enviar-nota">Enviar avaliação</button></section>
-<div id="qr-tela" hidden style="position:fixed;inset:0;background:#fff;color:#17181a;z-index:9;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;overflow:auto">
-  <strong style="font-size:22px">Pague com Pix</strong>
-  <img id="qr-img" alt="QR Code Pix" hidden style="width:100%;max-width:360px;border-radius:8px">
-  <p id="qr-nome" style="color:#17181a;font-weight:800;font-size:20px;text-align:center"></p>
-  <p id="qr-chave" style="color:#17181a;overflow-wrap:anywhere;text-align:center"></p>
-  <button id="qr-fechar" style="width:100%;background:#ffc400">Fechar</button>
+<div id="qr-tela" class="qr-tela" hidden data-x="position:fixed;inset:0;background:#fff;color:#17181a;z-index:9;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;overflow:auto">
+  <strong>Pague com Pix</strong>
+  <img id="qr-img" alt="QR Code Pix" hidden>
+  <p id="qr-nome"></p>
+  <p id="qr-chave"></p>
+  <button id="qr-fechar">Fechar</button>
 </div>
 <button id="sair">Sair da conta</button>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=5"></script>
+<script src="comum.js?v=17"></script>
 <script>
 const $ = id => document.getElementById(id);
 function diasPara(d){ const [a, m, x] = d.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, x) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); }
@@ -168,6 +159,7 @@ async function atualizar(){
     if (c.indo && !c.iniciada && avisado !== c.id) { avisado = c.id; testarSom(); if (navigator.vibrate) navigator.vibrate([400,200,400]); }
     mostrar('corrida');
     mostrarFoto(db, $('foto'), c.passageiro_id);
+    desenharTrajeto(c);
   } else if (d.avaliar) mostrar('avaliar');
   else if (d.oferta) {
     const o = d.oferta;
@@ -176,6 +168,14 @@ async function atualizar(){
       (o.referencia ? '\nReferência: ' + o.referencia : '');
     mostrar('oferta','painel');
   } else mostrar('painel');
+}
+let mapaMoto = null, mapaTentado = false;
+function desenharTrajeto(c){
+  const eu = posicao ? { lat: posicao.latitude, lng: posicao.longitude } : null;
+  const dist = eu ? distanciaM(eu.lat, eu.lng, c.lat, c.lng) : null;
+  $('trajeto').innerHTML = !eu ? '📡 Buscando sua localização…' : c.chegou ? '📍 Você chegou ao passageiro' : `📍 Passageiro a ${textoDistancia(dist)}<small>cerca de ${minutosAte(dist)} min</small>`;
+  if (!mapaTentado) { mapaTentado = true; mapaMoto = criarMapa('mapa-corrida', '🙂', '🏍️'); if (!mapaMoto) $('mapa-corrida').hidden = true; }
+  if (mapaMoto) mapaMoto.atualizar({ lat: c.lat, lng: c.lng }, eu);
 }
 async function enviarPosicao(){
   if (posicao && dados && dados.aprovado && dados.status !== 'offline')
