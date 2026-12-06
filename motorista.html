@@ -24,11 +24,17 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 15)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 16)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
 <p id="mensalidade"></p>
+<section id="cobranca" hidden style="background:#ffc400;color:#17181a;border-radius:12px;padding:14px">
+  <strong id="cob-titulo" style="font-size:19px"></strong>
+  <p id="cob-dados" style="color:#17181a;margin:8px 0"></p>
+  <button id="cob-copiar" style="width:100%;margin-bottom:8px">Copiar chave Pix</button>
+  <a class="botao" id="cob-avisar" target="_blank" rel="noopener">💬 Já paguei, avisar no WhatsApp</a>
+</section>
 <p id="hoje" style="font-size:22px;font-weight:800;color:#7be0a0" hidden></p>
 <section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
 <section id="painel" hidden>
@@ -81,7 +87,8 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let session_id, pixCarregado = false, db, dados, posicao, audio, avisado, nota = 0, rodando = false;
+function diasPara(d){ const [a, m, x] = d.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, x) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); }
+let pixMensal = null, dadosCob = false, session_id, pixCarregado = false, db, dados, posicao, audio, avisado, nota = 0, rodando = false;
 const telas = ['espera','painel','oferta','corrida','avaliar'];
 function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
 function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
@@ -127,6 +134,15 @@ async function atualizar(){
   if (!d.aprovado) return mostrar('espera');
   $('mensalidade').textContent = d.vencido ? 'Mensalidade vencida: você não receberá chamados. Fale com o administrador.'
     : d.pago_ate ? 'Acesso pago ou grátis até ' + d.pago_ate.split('-').reverse().join('/') : '';
+  if (d.pago_ate && !dadosCob) { dadosCob = true; db.rpc('pix_mensalidade').then(x => { pixMensal = x.data; atualizar(); }); }
+  const dias = d.pago_ate ? diasPara(d.pago_ate) : 99;
+  $('cobranca').hidden = !(dias <= 5 && pixMensal && pixMensal.chave);
+  if (!$('cobranca').hidden) {
+    $('cob-titulo').textContent = dias < 0 ? '⚠️ Mensalidade vencida' : dias === 0 ? '⚠️ Sua mensalidade vence hoje' : '🔔 Sua mensalidade vence em ' + dias + ' dia(s)';
+    $('cob-dados').textContent = `Valor: R$ ${Number(pixMensal.valor).toFixed(2).replace('.', ',')}\nPix: ${pixMensal.chave}${pixMensal.nome ? '\nNome: ' + pixMensal.nome : ''}`;
+    $('cob-copiar').onclick = async () => { try { await navigator.clipboard.writeText(pixMensal.chave); $('cob-copiar').textContent = '✅ Copiado'; } catch { $('cob-copiar').textContent = 'Segure o texto para copiar'; } setTimeout(() => $('cob-copiar').textContent = 'Copiar chave Pix', 2500); };
+    $('cob-avisar').href = 'https://wa.me/5592992219439?text=' + encodeURIComponent('Olá! Paguei a mensalidade do MotoMauá. Nome: ' + (dados.nome || '') );
+  }
   $('hoje').textContent = '✅ Corridas finalizadas hoje: ' + (d.hoje || 0);
   $('hoje').hidden = false;
   $('pix-estado').textContent = d.pix_qr || d.pix_chave ? '✅ Pix cadastrado. O passageiro vê quando você chega.' : '⚠️ Pix ainda não cadastrado.';

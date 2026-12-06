@@ -18,11 +18,21 @@ a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 </head>
 <body>
 <main>
-<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 13)</small>
+<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 16)</small>
 <p id="erro" role="alert" hidden></p>
 <button id="atualizar">Atualizar lista</button>
 <h2>Comentários das avaliações</h2>
 <div id="comentarios" class="cartao">Carregando…</div>
+<h2>Mensalidades a cobrar</h2>
+<div id="cobrar" class="cartao" style="white-space:normal">Carregando…</div>
+<details><summary>Meu Pix para receber as mensalidades</summary>
+<div class="cartao" style="display:flex;flex-direction:column;gap:10px;white-space:normal">
+  <input id="mp-nome" placeholder="Nome que aparece no seu Pix" aria-label="Nome do Pix" style="font:inherit;min-height:48px">
+  <input id="mp-chave" placeholder="Sua chave Pix" aria-label="Chave Pix" style="font:inherit;min-height:48px">
+  <input id="mp-valor" placeholder="Valor da mensalidade (ex.: 29,90)" aria-label="Valor" inputmode="decimal" style="font:inherit;min-height:48px">
+  <input id="mp-faltas" placeholder="Faltas para bloquear passageiro (ex.: 3)" aria-label="Faltas para bloquear" inputmode="numeric" style="font:inherit;min-height:48px">
+  <button id="mp-salvar" class="ok">Salvar</button>
+</div></details>
 <h2>Área de atendimento</h2>
 <div class="cartao" style="display:flex;flex-direction:column;gap:10px;white-space:normal">
   <p id="area-estado" style="margin:0"></p>
@@ -71,6 +81,8 @@ async function relatorio(){
   if (r.error) return erro(r.error.message);
   const d = r.data;
   $('resumo').textContent = `Chamadas: ${d.chamadas}\nAceitas: ${d.aceitas}\nFinalizadas: ${d.finalizadas}\nCanceladas: ${d.canceladas}\nRejeições: ${d.rejeicoes}\nAvaliações: ${d.avaliacoes}\nMensalidades registradas: R$ ${Number(d.recebido).toFixed(2).replace('.', ',')}`;
+  const fl = await db.rpc('faltas_periodo', { p_dias: +$('dias').value });
+  if (!fl.error) $('resumo').textContent += `\nPassageiros que faltaram: ${fl.data}`;
   $('por-moto').textContent = d.motos.map(m => `${m.nome} (colete ${m.colete})\nAceitas ${m.aceitas} • Finalizadas ${m.finalizadas} • Rejeitadas ${m.rejeitadas} • Nota ${m.nota}`).join('\n\n') || 'Nenhum.';
   $('ultimas').textContent = d.ultimas.map(c => `${c.quando} • ${c.situacao}\n${c.passageiro} → ${c.moto ?? 'sem mototaxista'}\nNota do mototaxista: ${c.nota_moto ?? '-'} • do passageiro: ${c.nota_passageiro ?? '-'}`).join('\n\n') || 'Nenhuma.';
 }
@@ -80,7 +92,7 @@ function desenharPassageiros(){
   const lista = passageiros.filter(p => !q || (p.nome + ' ' + p.telefone + ' ' + p.cpf).toLowerCase().includes(q));
   $('passageiros').replaceChildren(...lista.map(p => {
     const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
-    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}`;
+    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}\nFaltas (não apareceu): ${p.faltas}`;
     const f = document.createElement('img'); f.alt = 'Selfie de ' + p.nome; f.hidden = true;
     f.style.cssText = 'display:block;width:120px;border-radius:10px;margin-top:8px';
     if (p.tem_foto) mostrarFoto(db, f, p.id);
@@ -113,7 +125,34 @@ async function carregarArea(){
   $('area-estado').textContent = !a.ativa ? 'Sem limite: passageiros podem chamar de qualquer lugar.'
     : `Ativa: raio de ${a.raio} m ao redor do centro.`;
 }
+let configPix = { nome: '', chave: '', valor: 29.9 }, faltasConfig = 3;
+function diasPara(d){ const [a, m, x] = d.split('-').map(Number); return Math.round((new Date(a, m - 1, x) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 864e5); }
+function desenharCobranca(lista){
+  const devedores = lista.filter(m => m.aprovado && m.pago_ate && diasPara(m.pago_ate) <= 7).sort((a, b) => a.pago_ate.localeCompare(b.pago_ate));
+  const alvo = $('cobrar'); alvo.replaceChildren();
+  if (!devedores.length) return alvo.textContent = 'Ninguém vence nos próximos 7 dias.';
+  devedores.forEach(m => {
+    const d = diasPara(m.pago_ate), l = document.createElement('div'); l.style.cssText = 'border-top:1px solid #ddd;padding:10px 0;white-space:pre-line';
+    l.textContent = `${m.nome} (colete ${m.colete})\n${d < 0 ? 'VENCIDO há ' + (-d) + ' dia(s)' : d === 0 ? 'Vence hoje' : 'Vence em ' + d + ' dia(s)'} • ${m.pago_ate.split('-').reverse().join('/')}`;
+    const msg = `Olá, ${m.nome.split(' ')[0]}! Sua mensalidade do MotoMauá (R$ ${Number(configPix.valor).toFixed(2).replace('.', ',')}) ${d < 0 ? 'está vencida' : 'vence em ' + d + ' dia(s)'}.` +
+      (configPix.chave ? ` Pix: ${configPix.chave}${configPix.nome ? ' (' + configPix.nome + ')' : ''}.` : '') + ' Depois de pagar, me avise por aqui.';
+    const a = document.createElement('a'); a.href = 'https://wa.me/55' + m.telefone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+    a.target = '_blank'; a.rel = 'noopener'; a.textContent = '💬 Cobrar no WhatsApp'; a.style.marginTop = '8px';
+    const b = botao('Recebi R$ ' + Number(configPix.valor).toFixed(2).replace('.', ','), 'ok', async () => {
+      if (!confirm('Registrar 1 mês pago para ' + m.nome + '?')) return;
+      const p = await db.rpc('registrar_pagamento', { p_moto: m.id });
+      if (p.error) return erro(p.error.message);
+      carregar();
+    });
+    b.style.marginTop = '8px'; b.style.width = '100%'; l.append(a, b); alvo.append(l);
+  });
+}
+async function carregarPixAdmin(){
+  const r = await db.rpc('pix_mensalidade'); if (r.error || !r.data) return;
+  configPix = r.data; $('mp-nome').value = r.data.nome || ''; $('mp-chave').value = r.data.chave || ''; $('mp-valor').value = String(r.data.valor).replace('.', ',');
+}
 async function carregar(){
+  await carregarPixAdmin();
   carregarArea();
   relatorio();
   carregarPassageiros();
@@ -121,6 +160,7 @@ async function carregar(){
   const r = await db.from('mototaxistas').select('*').order('criado_em');
   if (r.error) return erro(r.error.message);
   erro();
+  desenharCobranca(r.data);
   const grupos = { pendentes: [], aprovados: [], bloqueados: [] };
   r.data.forEach(m => grupos[m.aprovado ? 'aprovados' : m.bloqueado ? 'bloqueados' : 'pendentes'].push(m));
   for (const [nome, lista] of Object.entries(grupos)) {
@@ -156,6 +196,13 @@ async function carregar(){
   $('atualizar').onclick = carregar;
   $('dias').onchange = relatorio;
   $('busca').oninput = desenharPassageiros;
+  $('mp-salvar').onclick = async () => {
+    const valor = parseFloat($('mp-valor').value.replace(',', '.')), faltas = parseInt($('mp-faltas').value, 10) || faltasConfig;
+    if (isNaN(valor)) return alert('Informe o valor da mensalidade.');
+    const r = await db.rpc('salvar_pix_mensalidade', { p_nome: $('mp-nome').value, p_chave: $('mp-chave').value, p_valor: valor, p_faltas: faltas });
+    if (r.error) return alert(r.error.message);
+    alert('Salvo.'); carregar();
+  };
   $('area-aqui').onclick = () => {
     if (!navigator.geolocation) return alert('Este aparelho não informa a localização.');
     navigator.geolocation.getCurrentPosition(p => { $('area-lat').value = p.coords.latitude.toFixed(6); $('area-lng').value = p.coords.longitude.toFixed(6); },
