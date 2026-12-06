@@ -22,13 +22,21 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 11)</small></div>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 12)</small></div>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
   <h1>Precisa de um mototáxi?</h1>
   <input id="referencia" placeholder="Ponto de referência (opcional)" aria-label="Ponto de referência">
   <button class="principal" id="chamar">CHAMAR</button>
+  <details id="favs" style="border:1px solid #70747a;border-radius:12px;padding:12px"><summary style="font-weight:700;font-size:18px">⭐ Meus preferidos <span id="fav-n">(0/5)</span></summary>
+    <p style="margin:8px 0">Quando você chamar, os preferidos que estiverem <b>livres</b> recebem o chamado primeiro.</p>
+    <div id="fav-lista" style="display:flex;flex-direction:column;gap:8px"></div>
+    <p style="margin:10px 0 6px">Adicionar pelo número do colete:</p>
+    <input id="fav-colete" placeholder="Número do colete" aria-label="Número do colete">
+    <button id="fav-add" style="margin-top:8px;width:100%">Adicionar</button>
+    <p id="fav-msg" role="status" style="margin:8px 0 0"></p>
+  </details>
 </section>
 <section id="procurando" hidden>
   <h1>Procurando mototaxista…</h1>
@@ -49,6 +57,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
   <div id="estrelas"></div>
   <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário" style="font:inherit;font-size:18px;border-radius:12px;padding:12px"></textarea>
   <button class="principal" id="enviar-nota">Enviar avaliação</button>
+  <button id="favoritar">⭐ Adicionar aos meus preferidos</button>
   <button id="pular">Agora não</button>
 </section>
 <section id="pagar" hidden style="border:2px solid #17181a;border-radius:12px;padding:14px">
@@ -64,7 +73,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let nota = 0, db, chamado = null;
+let avaliandoId = null, nota = 0, db, chamado = null;
 function criarAlarme(){
   const taxa = 8000, n = taxa, b = new DataView(new ArrayBuffer(44 + n * 2));
   const txt = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
@@ -131,6 +140,7 @@ async function atualizar(){
     mostrarFoto(db, $('foto'), data.moto_id);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');
+    if (avaliandoId !== data.id) { avaliandoId = data.id; $('favoritar').textContent = '⭐ Adicionar aos meus preferidos'; }
   } else {
     mostrar('inicio');
     if (s === 'cancelado' && data.cancelado_por === 'mototaxista' && data.cancelado_em && Date.now() - new Date(data.cancelado_em) < 600000)
@@ -203,6 +213,32 @@ $('copiar').onclick = async () => {
   catch { $('copiar').textContent = 'Segure o texto acima para copiar'; }
   setTimeout(() => $('copiar').textContent = 'Copiar chave Pix', 2500);
 };
+async function favoritos(msg){
+  const r = await db.rpc('listar_favs');
+  if (r.error) { $('fav-msg').textContent = r.error.message; return; }
+  $('fav-n').textContent = `(${r.data.length}/5)`;
+  $('fav-lista').replaceChildren(...r.data.map(m => {
+    const l = document.createElement('div'); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between';
+    const t = document.createElement('span'); t.textContent = `${m.nome} • colete ${m.colete} • ${m.nota}★ • ${m.livre ? '🟢 livre' : '⚪ indisponível'}`;
+    const b = document.createElement('button'); b.textContent = 'Remover'; b.style.cssText = 'min-height:40px;font-size:15px;flex:none';
+    b.onclick = async () => { if (!confirm('Remover ' + m.nome + ' dos preferidos?')) return; await db.rpc('remover_fav', { p_moto: m.id }); favoritos('Removido.'); };
+    l.append(t, b); return l;
+  }));
+  if (!r.data.length) $('fav-lista').textContent = 'Nenhum preferido ainda.';
+  if (msg !== undefined) $('fav-msg').textContent = msg;
+}
+$('fav-add').onclick = async () => {
+  if (!$('fav-colete').value.trim()) return;
+  const r = await db.rpc('adicionar_fav_colete', { p_colete: $('fav-colete').value });
+  if (!r.error) $('fav-colete').value = '';
+  favoritos(r.error ? r.error.message : 'Adicionado!');
+};
+$('favoritar').onclick = async () => {
+  const r = await db.rpc('adicionar_fav_corrida', { p_chamado: chamado.id });
+  $('favoritar').textContent = r.error ? r.error.message : '✅ Adicionado aos preferidos';
+  if (r.error) setTimeout(() => $('favoritar').textContent = '⭐ Adicionar aos meus preferidos', 3500);
+};
+$('favs').addEventListener('toggle', () => { if ($('favs').open) favoritos(''); });
 $('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };
 $('sair').onclick = async () => { chamando = false; await db.auth.signOut(); location.replace('./'); };
 iniciar();
