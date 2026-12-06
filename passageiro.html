@@ -22,7 +22,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 3)</small></div>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 8)</small></div>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
@@ -38,6 +38,8 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <section id="aceito" hidden>
   <h1 id="titulo">Mototaxista a caminho</h1>
   <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
+  <button class="principal" id="indo" style="min-height:90px;font-size:28px" hidden>🚶 ESTOU INDO</button>
+  <button id="ouvir" hidden>🔔 Toque para ouvir o alarme</button>
   <p id="dados" style="white-space:pre-line;font-size:20px"></p>
   <p>Confira o colete e a placa. O valor é combinado com ele.</p>
   <button class="cancelar">Cancelar chamado</button>
@@ -55,15 +57,37 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let nota = 0, db, chamado = null, audio, avisado;
-function apitar(){
-  if (navigator.vibrate) navigator.vibrate([400,200,400]);
-  if (!audio) return;
-  [0, 0.4, 0.8].forEach(t => { const o = audio.createOscillator(); o.frequency.value = 1000;
-    o.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.25); });
+let nota = 0, db, chamado = null;
+function criarAlarme(){
+  const taxa = 8000, n = taxa, b = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+  txt(0,'RIFF'); b.setUint32(4, 36 + n*2, true); txt(8,'WAVEfmt '); b.setUint32(16,16,true);
+  b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,taxa,true); b.setUint32(28,taxa*2,true);
+  b.setUint16(32,2,true); b.setUint16(34,16,true); txt(36,'data'); b.setUint32(40,n*2,true);
+  for (let i = 0; i < n; i++) {
+    const t = i / taxa, f = t < 0.25 ? 990 : t < 0.5 ? 1320 : 0;
+    b.setInt16(44 + i*2, f ? (Math.sin(2*Math.PI*f*t) > 0 ? 28000 : -28000) : 0, true);
+  }
+  const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  a.loop = true; return a;
 }
-// o navegador só libera som depois de um toque
-document.addEventListener('click', () => { try { audio = audio || new AudioContext(); audio.resume(); } catch {} });
+const alarme = criarAlarme();
+let somLiberado = false, chamando = false;
+function conferirAlarme(){
+  if (!chamando) { if (!alarme.paused && !alarme.muted) { alarme.pause(); alarme.currentTime = 0; } $('ouvir').hidden = true; return; }
+  if (navigator.vibrate) navigator.vibrate(500);
+  alarme.muted = false;
+  if (alarme.paused) alarme.play().then(() => { somLiberado = true; $('ouvir').hidden = true; }).catch(() => $('ouvir').hidden = false);
+}
+setInterval(conferirAlarme, 1000);
+// o iPhone só libera som depois de um toque: prepara o alarme em silêncio
+document.addEventListener('click', () => {
+  navigator.wakeLock?.request('screen').catch(() => {});
+  if (chamando) return conferirAlarme();
+  if (somLiberado) return;
+  alarme.muted = true;
+  alarme.play().then(() => { somLiberado = true; if (!chamando) { alarme.pause(); alarme.currentTime = 0; } }).catch(() => {});
+});
 const telas = ['inicio','procurando','aceito','avaliar'];
 function mostrar(t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = x !== t); }
 function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
@@ -76,15 +100,18 @@ async function atualizar(){
   if ($('erro').textContent.startsWith('Falha')) erro();
   chamado = data;
   const s = data && data.situacao;
+  chamando = s === 'aceito' && data.chegou && !data.indo && !data.iniciada;
+  conferirAlarme();
   if (s === 'procurando') {
     $('demora').hidden = Date.now() - new Date(data.criado_em) < 120000;
     mostrar('procurando');
   } else if (s === 'aceito') {
     $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
     mostrar('aceito');
-    $('titulo').textContent = data.chegou ? '📍 O mototaxista chegou!' : 'Mototaxista a caminho';
-    $('titulo').style.background = data.chegou ? '#ffc400' : '';
-    if (data.chegou && avisado !== data.id) { avisado = data.id; apitar(); }
+    $('titulo').textContent = data.iniciada ? 'Corrida em andamento' : data.indo ? 'Ele já sabe que você está indo' : data.chegou ? '📍 O mototaxista chegou!' : 'Mototaxista a caminho';
+    $('indo').hidden = !chamando;
+    document.querySelector('#aceito .cancelar').hidden = data.iniciada;
+    $('titulo').style.background = chamando ? '#ffc400' : '';
     mostrarFoto(db, $('foto'), data.moto_id);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');
@@ -127,6 +154,11 @@ $('chamar').onclick = () => {
   }, () => { $('chamar').disabled = false; erro('Permita o acesso à localização para chamar.'); },
   { enableHighAccuracy: true, timeout: 15000 });
 };
+$('indo').onclick = async () => {
+  const r = await db.rpc('estou_indo', { p_chamado: chamado.id });
+  if (r.error) return erro(r.error.message);
+  erro(); chamando = false; conferirAlarme(); atualizar();
+};
 document.querySelectorAll('.cancelar').forEach(b => b.onclick = async () => {
   const r = await db.rpc('cancelar', { p_chamado: chamado.id });
   if (r.error) return erro(r.error.message);
@@ -146,7 +178,7 @@ for (let n = 1; n <= 5; n++) {
   $('estrelas').appendChild(b);
 }
 $('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };
-$('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
+$('sair').onclick = async () => { chamando = false; await db.auth.signOut(); location.replace('./'); };
 iniciar();
 </script>
 </body>
