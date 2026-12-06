@@ -18,11 +18,21 @@ a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 </head>
 <body>
 <main>
-<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 9)</small>
+<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 13)</small>
 <p id="erro" role="alert" hidden></p>
 <button id="atualizar">Atualizar lista</button>
 <h2>Comentários das avaliações</h2>
 <div id="comentarios" class="cartao">Carregando…</div>
+<h2>Área de atendimento</h2>
+<div class="cartao" style="display:flex;flex-direction:column;gap:10px;white-space:normal">
+  <p id="area-estado" style="margin:0"></p>
+  <button id="area-aqui">📍 Usar minha localização como centro</button>
+  <input id="area-lat" placeholder="Latitude do centro" aria-label="Latitude" inputmode="decimal" style="font:inherit;min-height:48px">
+  <input id="area-lng" placeholder="Longitude do centro" aria-label="Longitude" inputmode="decimal" style="font:inherit;min-height:48px">
+  <input id="area-raio" placeholder="Raio em metros (ex.: 2000)" aria-label="Raio em metros" inputmode="numeric" style="font:inherit;min-height:48px">
+  <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="area-ativa" style="width:28px;height:28px"> <span>Só aceitar chamados dentro da área</span></label>
+  <button id="area-salvar" class="ok">Salvar área</button>
+</div>
 <h2>Relatório</h2>
 <select id="dias" aria-label="Período" style="font:inherit;min-height:48px"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
 <div id="resumo" class="cartao"></div>
@@ -95,7 +105,16 @@ async function carregarPassageiros(){
   if (r.error) return erro(r.error.message);
   passageiros = r.data; desenharPassageiros();
 }
+async function carregarArea(){
+  const r = await db.rpc('ver_area');
+  if (r.error) return $('area-estado').textContent = r.error.message;
+  const a = r.data;
+  $('area-lat').value = a.lat ?? ''; $('area-lng').value = a.lng ?? ''; $('area-raio').value = a.raio; $('area-ativa').checked = a.ativa;
+  $('area-estado').textContent = !a.ativa ? 'Sem limite: passageiros podem chamar de qualquer lugar.'
+    : `Ativa: raio de ${a.raio} m ao redor do centro.`;
+}
 async function carregar(){
+  carregarArea();
   relatorio();
   carregarPassageiros();
   carregarComentarios();
@@ -137,6 +156,19 @@ async function carregar(){
   $('atualizar').onclick = carregar;
   $('dias').onchange = relatorio;
   $('busca').oninput = desenharPassageiros;
+  $('area-aqui').onclick = () => {
+    if (!navigator.geolocation) return alert('Este aparelho não informa a localização.');
+    navigator.geolocation.getCurrentPosition(p => { $('area-lat').value = p.coords.latitude.toFixed(6); $('area-lng').value = p.coords.longitude.toFixed(6); },
+      () => alert('Permita o acesso à localização.'), { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('area-salvar').onclick = async () => {
+    const lat = parseFloat($('area-lat').value.replace(',', '.')), lng = parseFloat($('area-lng').value.replace(',', '.')), raio = parseInt($('area-raio').value, 10);
+    if (isNaN(lat) || isNaN(lng) || isNaN(raio)) return alert('Informe o centro (latitude e longitude) e o raio em metros.');
+    if ($('area-ativa').checked && !confirm('Passageiros fora dessa área não conseguirão chamar. Confirmar?')) return;
+    const r = await db.rpc('salvar_area', { p_lat: lat, p_lng: lng, p_raio: raio, p_ativa: $('area-ativa').checked });
+    if (r.error) return alert(r.error.message);
+    carregarArea(); alert('Área salva.');
+  };
   $('redefinir').onclick = async () => {
     const cpf = $('r-cpf').value.replace(/\D/g,''), senha = $('r-senha').value;
     if (cpf.length !== 11 || senha.length < 8) return alert('Informe o CPF e uma senha com 8 ou mais caracteres.');
