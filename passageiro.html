@@ -22,7 +22,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 12)</small></div>
+<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(teste 14)</small></div>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
@@ -40,10 +40,12 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </section>
 <section id="procurando" hidden>
   <h1>Procurando mototaxista…</h1>
+  <p id="troca" hidden style="background:#ffc400;padding:12px;border-radius:12px;font-weight:700">🔄 O mototaxista anterior cancelou. Estamos procurando outro para você.</p>
   <p id="demora" hidden>Está demorando mais que o normal. Você pode esperar ou cancelar.</p>
   <button class="cancelar">Cancelar chamado</button>
 </section>
 <section id="aceito" hidden>
+  <p id="novo" hidden style="background:#ffc400;padding:12px;border-radius:12px;font-weight:700;margin:0">🔄 Seu mototaxista foi trocado. Confira os dados do novo.</p>
   <h1 id="titulo">Mototaxista a caminho</h1>
   <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
   <button class="principal" id="indo" style="min-height:90px;font-size:28px" hidden>🚶 ESTOU INDO</button>
@@ -129,12 +131,14 @@ async function atualizar(){
   conferirAlarme();
   if (s === 'procurando') {
     $('demora').hidden = Date.now() - new Date(data.criado_em) < 120000;
+    $('troca').hidden = !(data.trocas > 0);
     mostrar('procurando');
   } else if (s === 'aceito') {
     $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
     mostrar('aceito');
     $('titulo').textContent = data.iniciada ? 'Corrida em andamento' : data.indo ? 'Ele já sabe que você está indo' : data.chegou ? '📍 O mototaxista chegou!' : 'Mototaxista a caminho';
     $('indo').hidden = !chamando;
+    $('novo').hidden = !(data.trocas > 0);
     document.querySelector('#aceito .cancelar').hidden = data.iniciada;
     $('titulo').style.background = chamando ? '#ffc400' : '';
     mostrarFoto(db, $('foto'), data.moto_id);
