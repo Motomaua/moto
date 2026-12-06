@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotoMauá</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="MotoMauá">
+<meta name="theme-color" content="#ffc400">
 <style>
 body{margin:0;font-family:system-ui,sans-serif;color:#17181a;background:#fff}
 main{max-width:420px;margin:0 auto;padding:24px 16px}
@@ -45,6 +49,15 @@ button[aria-pressed=true],.principal{background:#ffc400;border-color:#ffc400}
   <button class="principal" id="enviar">Entrar</button>
 </form>
 <a href="https://wa.me/5592992219439?text=Ol%C3%A1%2C%20esqueci%20minha%20senha%20do%20MotoMau%C3%A1." target="_blank" rel="noopener" style="min-height:48px;display:flex;align-items:center;justify-content:center;color:#17181a;font-weight:700">Esqueci minha senha (WhatsApp)</a>
+<button type="button" id="instalar">📲 Instalar no celular</button>
+<section id="guia" hidden style="border:1px solid #70747a;border-radius:12px;padding:16px;line-height:1.5">
+  <strong>Android (Chrome)</strong>
+  <ol><li>Abra este link no <b>Chrome</b>.</li><li>Toque nos <b>três pontinhos ⋮</b> no alto da tela.</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme.</li></ol>
+  <strong>iPhone (Safari)</strong>
+  <ol><li>Abra este link no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (quadrado com seta para cima). Se não aparecer, toque antes nos três pontinhos <b>•••</b>.</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li></ol>
+  <p>O link abriu dentro do WhatsApp ou Instagram? Abra primeiro no Chrome ou no Safari.</p>
+  <p style="margin-bottom:0">Depois, abra pelo ícone <b>MotoMauá</b>, entre com CPF e senha e permita a localização.</p>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="comum.js?v=5"></script>
@@ -105,6 +118,16 @@ $('form').onsubmit = async e => {
   e.preventDefault(); erro(); $('enviar').disabled = true;
   try { await enviar(); } catch (x) { erro('Falha: ' + x.message); }
   $('enviar').disabled = false;
+};
+// botão de instalar: no Android abre a janela do Chrome quando disponível; senão mostra o guia
+let convite;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; });
+window.addEventListener('appinstalled', () => { $('instalar').hidden = $('guia').hidden = true; });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('instalar').hidden = true;
+$('instalar').onclick = async () => {
+  $('guia').hidden = false;
+  if (convite) { const c = convite; convite = null; await c.prompt(); }
+  else $('guia').scrollIntoView({ behavior: 'smooth' });
 };
 (async () => {
   if (!window.supabase) return erro('Sem internet. Recarregue a página.');

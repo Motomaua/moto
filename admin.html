@@ -18,9 +18,11 @@ a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 </head>
 <body>
 <main>
-<strong style="font-size:24px">MotoMauá Administrador</strong>
+<strong style="font-size:24px">MotoMauá Administrador</strong> <small>(teste 9)</small>
 <p id="erro" role="alert" hidden></p>
 <button id="atualizar">Atualizar lista</button>
+<h2>Comentários das avaliações</h2>
+<div id="comentarios" class="cartao">Carregando…</div>
 <h2>Relatório</h2>
 <select id="dias" aria-label="Período" style="font:inherit;min-height:48px"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
 <div id="resumo" class="cartao"></div>
@@ -29,7 +31,6 @@ a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 <h2>Passageiros</h2>
 <input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro" style="font:inherit;min-height:48px">
 <div id="passageiros"></div>
-<details><summary>Comentários das avaliações</summary><div id="comentarios" class="cartao"></div></details>
 <h2>Redefinir senha</h2>
 <input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric" style="font:inherit;min-height:48px">
 <input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off" style="font:inherit;min-height:48px">
@@ -84,17 +85,20 @@ function desenharPassageiros(){
   }));
   if (!lista.length) $('passageiros').textContent = 'Nenhum.';
 }
+async function carregarComentarios(){
+  const k = await db.rpc('listar_comentarios');
+  if (k.error) return $('comentarios').textContent = 'Não foi possível carregar: ' + k.error.message;
+  $('comentarios').textContent = k.data.map(x => `${x.quando} • ${x.estrelas}★\n${x.autor === 'passageiro' ? 'Passageiro ' + x.passageiro + ' sobre o mototaxista ' + x.moto : 'Mototaxista ' + x.moto + ' sobre o passageiro ' + x.passageiro}\n"${x.comentario}"`).join('\n\n') || 'Nenhum comentário escrito ainda.';
+}
 async function carregarPassageiros(){
   const r = await db.rpc('listar_passageiros');
   if (r.error) return erro(r.error.message);
   passageiros = r.data; desenharPassageiros();
-  const k = await db.rpc('listar_comentarios');
-  if (k.error) return erro(k.error.message);
-  $('comentarios').textContent = k.data.map(x => `${x.quando} • ${x.estrelas}★\n${x.autor === 'passageiro' ? x.passageiro + ' sobre ' + x.moto : x.moto + ' sobre ' + x.passageiro}\n"${x.comentario}"`).join('\n\n') || 'Nenhum.';
 }
 async function carregar(){
   relatorio();
   carregarPassageiros();
+  carregarComentarios();
   const r = await db.from('mototaxistas').select('*').order('criado_em');
   if (r.error) return erro(r.error.message);
   erro();
