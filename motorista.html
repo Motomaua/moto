@@ -24,7 +24,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 10)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 11)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
@@ -39,6 +39,14 @@ p{margin:0;font-size:18px;white-space:pre-line}
     <button data-s="offline">Offline</button>
   </div>
     <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
+  <details id="pix" style="border:1px solid #888;border-radius:12px;padding:12px"><summary style="font-weight:700;font-size:18px">💸 Meu Pix para receber</summary>
+    <p id="pix-estado" style="margin:10px 0"></p>
+    <p>1. Abra o app do seu banco, mostre o QR Code do seu Pix e tire um <b>print</b>.<br>2. Toque abaixo e escolha o print.</p>
+    <input type="file" id="pix-arquivo" accept="image/*" aria-label="Imagem do QR Code do Pix" style="font:inherit">
+    <p style="margin-top:10px">Se quiser, escreva também sua chave Pix (CPF, telefone…):</p>
+    <input id="pix-chave" placeholder="Chave Pix (opcional)" aria-label="Chave Pix" maxlength="400">
+    <button class="verde" id="pix-salvar" style="margin-top:10px;width:100%">Salvar Pix</button>
+  </details>
 </section>
 <section id="oferta" hidden>
   <h1>Novo chamado!</h1><p id="oferta-dados"></p>
@@ -63,7 +71,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, dados, posicao, audio, avisado, nota = 0, rodando = false;
+let session_id, pixCarregado = false, db, dados, posicao, audio, avisado, nota = 0, rodando = false;
 const telas = ['espera','painel','oferta','corrida','avaliar'];
 function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
 function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
@@ -111,6 +119,8 @@ async function atualizar(){
     : d.pago_ate ? 'Acesso pago ou grátis até ' + d.pago_ate.split('-').reverse().join('/') : '';
   $('hoje').textContent = '✅ Corridas finalizadas hoje: ' + (d.hoje || 0);
   $('hoje').hidden = false;
+  $('pix-estado').textContent = d.pix_qr || d.pix_chave ? '✅ Pix cadastrado. O passageiro vê quando você chega.' : '⚠️ Pix ainda não cadastrado.';
+  if (!pixCarregado) { pixCarregado = true; $('pix-chave').value = d.pix_chave || ''; }
   $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
   if (d.corrida) {
     const c = d.corrida;
@@ -161,6 +171,7 @@ async function iniciar(){
     'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace('./');
+  session_id = session.user.id;
   await exigirFoto(db, session.user.id, 'mototaxistas');
   comecar();
 }
@@ -209,6 +220,26 @@ for (let n = 1; n <= 5; n++) {
   b.onclick = () => marcar(n);
   $('estrelas').appendChild(b);
 }
+$('pix-salvar').onclick = async () => {
+  erro(); const arq = $('pix-arquivo').files[0]; let temQr = !!(dados && dados.pix_qr);
+  if (!arq && !temQr && !$('pix-chave').value.trim()) return erro('Escolha a imagem do QR Code ou escreva sua chave Pix.');
+  $('pix-salvar').disabled = true;
+  try {
+    if (arq) {
+      const img = new Image(); img.src = URL.createObjectURL(arq); await img.decode();
+      const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+      const e = await db.storage.from('fotos').upload(session_id + '-pix.jpg', blob, { upsert: true, contentType: 'image/jpeg' });
+      if (e.error) throw e.error;
+      temQr = true;
+    }
+    const r = await rpc('salvar_pix', { p_chave: $('pix-chave').value, p_qr: temQr });
+    if (!r.error) { $('pix-arquivo').value = ''; $('pix-estado').textContent = '✅ Pix salvo.'; }
+  } catch (x) { erro('Não deu certo: ' + x.message); }
+  $('pix-salvar').disabled = false; atualizar();
+};
 $('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
 iniciar();
 </script>
