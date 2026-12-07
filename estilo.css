@@ -93,3 +93,20 @@ a.botao{background:var(--cartao2)}
 #aceitar{min-height:84px;font-size:26px;font-weight:900}
 button#indo{min-height:92px;font-size:28px;font-weight:900}
 #cob-dados{white-space:pre-line}
+
+.aviso-campanha{display:flex;gap:10px;align-items:flex-start;background:var(--cartao);border:1.5px solid var(--amarelo);border-radius:var(--raio);padding:12px 14px}
+.aviso-campanha div{flex:1}.aviso-campanha strong{display:block;color:var(--amarelo)}
+.aviso-campanha button{min-height:36px;width:36px;padding:0;border-radius:50%;flex:none}
+#avisos{display:flex;flex-direction:column;gap:10px}
+#avisos:empty{display:none}
+.item-corrida{border-top:1px solid var(--borda);padding:10px 0;white-space:pre-line}
+.item-corrida button{min-height:44px;font-size:15px;margin-top:8px;width:100%}
+#parado{background:var(--cartao);border:2px solid var(--amarelo);border-radius:var(--raio);padding:16px;display:flex;flex-direction:column;gap:10px}
+.cartao-ganho{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.cartao-ganho div{background:var(--cartao2);border-radius:12px;padding:10px 4px}
+.cartao-ganho b{display:block;font-size:20px;color:var(--verde)}
+.cartao-ganho small{display:block}
+#calor{height:300px;border-radius:var(--raio);overflow:hidden;border:1.5px solid var(--borda)}
+
+.campo-data{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--suave)}
+.campo-data input{font:inherit;color:var(--texto,inherit)}

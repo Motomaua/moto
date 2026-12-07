@@ -6,16 +6,35 @@
 <title>MotoMauá Administrador</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=17">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="estilo.css?v=18">
 <meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Administrador</small></div><span class="versao">teste 17</span></header>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Administrador</small></div><span class="versao">teste 18</span></header>
 <p id="erro" role="alert" hidden></p>
 <button id="atualizar">Atualizar lista</button>
 <h2>Comentários das avaliações</h2>
 <div id="comentarios" class="cartao">Carregando…</div>
+<h2>Campanhas e avisos</h2>
+<details><summary>Criar aviso para os usuários</summary>
+<div class="cartao form">
+  <input id="c-titulo" placeholder="Título (ex.: Promoção de estreia)" aria-label="Título" maxlength="80">
+  <textarea id="c-texto" placeholder="Texto do aviso" aria-label="Texto" maxlength="400" rows="3"></textarea>
+  <select id="c-publico" aria-label="Para quem"><option value="todos">Todos</option><option value="passageiros">Só passageiros</option><option value="mototaxistas">Só mototaxistas</option></select>
+  <input id="c-fim" type="date" aria-label="Mostrar até (opcional)">
+  <button id="c-salvar" class="ok">Publicar aviso</button>
+</div></details>
+<div id="campanhas"></div>
+<h2>Mapa de calor dos chamados</h2>
+<div class="duas"><select id="calor-dias" aria-label="Período"><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="30">30 dias</option></select>
+<select id="calor-hora" aria-label="Horário"><option value="0">Qualquer horário</option><option value="1">Só neste horário</option></select></div>
+<div id="calor"></div><p id="calor-nota" style="color:var(--suave);font-size:14px"></p>
+<h2>Planilha do mês</h2>
+<div class="cartao form"><select id="mes" aria-label="Mês"></select><button id="baixar">⬇️ Baixar planilha (CSV)</button></div>
+<h2>Indicações de passageiros</h2>
+<details><summary>Quem mais indicou amigos</summary><div id="ranking" class="cartao lista">Carregando…</div></details>
 <h2>Mensalidades a cobrar</h2>
 <div id="cobrar" class="cartao lista">Carregando…</div>
 <details><summary>Meu Pix para receber as mensalidades</summary>
@@ -48,14 +67,15 @@
 <input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric">
 <input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off">
 <button id="redefinir">Redefinir senha</button>
-<h2>Aguardando aprovação</h2><div id="pendentes"></div>
+<h2 id="titulo-pendentes">Aguardando aprovação</h2><div id="pendentes"></div>
 <h2>Aprovados</h2><div id="aprovados"></div>
 <h2>Recusados ou bloqueados</h2><div id="bloqueados"></div>
 <a class="botao" href="passageiro.html">Usar como passageiro (se tiver cadastro)</a>
 <button id="sair">Sair da conta</button>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=17"></script>
+<script src="comum.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db;
@@ -85,11 +105,12 @@ function desenharPassageiros(){
   const lista = passageiros.filter(p => !q || (p.nome + ' ' + p.telefone + ' ' + p.cpf).toLowerCase().includes(q));
   $('passageiros').replaceChildren(...lista.map(p => {
     const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
-    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}\nFaltas (não apareceu): ${p.faltas}`;
+    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}${p.nascimento ? ' • Nasc.: ' + p.nascimento.split('-').reverse().join('/') : ''}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}\nFaltas (não apareceu): ${p.faltas}`;
     const f = document.createElement('img'); f.alt = 'Selfie de ' + p.nome; f.hidden = true;
     f.style.cssText = 'display:block;width:120px;border-radius:10px;margin-top:8px';
     if (p.tem_foto) mostrarFoto(db, f, p.id);
     const a = document.createElement('div'); a.className = 'acoes';
+    a.append(botao('Corrigir dados', '', () => corrigir(p)));
     a.append(botao(p.bloqueado ? 'Desbloquear' : 'Bloquear', p.bloqueado ? 'ok' : '', async () => {
       if (!confirm((p.bloqueado ? 'Desbloquear ' : 'Bloquear ') + p.nome + '?')) return;
       const r = await db.rpc('bloquear_passageiro', { p_id: p.id, p_bloqueado: !p.bloqueado });
@@ -144,7 +165,53 @@ async function carregarPixAdmin(){
   const r = await db.rpc('pix_mensalidade'); if (r.error || !r.data) return;
   configPix = r.data; $('mp-nome').value = r.data.nome || ''; $('mp-chave').value = r.data.chave || ''; $('mp-valor').value = String(r.data.valor).replace('.', ',');
 }
+async function corrigir(m){
+  const nome = prompt('Nome completo:', m.nome); if (nome === null) return;
+  const atual = m.nascimento ? m.nascimento.split('-').reverse().join('/') : '';
+  const d = prompt('Data de nascimento (dd/mm/aaaa):', atual); if (d === null) return;
+  const p = d.split('/'); if (p.length !== 3) return alert('Use o formato dd/mm/aaaa.');
+  const r = await db.rpc('admin_corrigir_dados', { p_id: m.id, p_nome: nome, p_nasc: p[2] + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0') });
+  if (r.error) return alert(r.error.message);
+  carregar();
+}
+async function campanhas(){
+  const r = await db.rpc('listar_campanhas'); const el = $('campanhas');
+  if (r.error) return el.textContent = r.error.message;
+  if (!r.data.length) return el.textContent = 'Nenhum aviso criado.';
+  el.replaceChildren(...r.data.map(c => {
+    const d = document.createElement('div'); d.className = 'cartao'; d.style.marginBottom = '8px';
+    d.textContent = `${c.titulo}${c.ativa ? '' : ' (desativado)'}\n${c.texto}\nPúblico: ${c.publico}${c.fim ? ' • até ' + c.fim.split('-').reverse().join('/') : ''}`;
+    const a = document.createElement('div'); a.className = 'acoes';
+    a.append(botao(c.ativa ? 'Desativar' : 'Ativar', c.ativa ? '' : 'ok', async () => { await db.rpc('alternar_campanha', { p_id: c.id, p_ativa: !c.ativa }); campanhas(); }),
+      botao('Excluir', 'perigo', async () => { if (confirm('Excluir este aviso?')) { await db.rpc('excluir_campanha', { p_id: c.id }); campanhas(); } }));
+    d.append(a); return d;
+  }));
+}
+let mapaCalor = null, camadaCalor = null;
+async function calor(){
+  const r = await db.rpc('demanda_zonas', { p_dias: +$('calor-dias').value, p_agora: $('calor-hora').value === '1' });
+  if (r.error) return $('calor-nota').textContent = r.error.message;
+  if (!window.L) { $('calor').hidden = true; return $('calor-nota').textContent = 'O mapa não carregou. Recarregue a página.'; }
+  if (!mapaCalor) { mapaCalor = L.map('calor', { zoomControl: false }).setView([-3.124, -59.934], 14); L.tileLayer(TILES, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapaCalor); }
+  if (camadaCalor) camadaCalor.remove(); camadaCalor = L.layerGroup().addTo(mapaCalor);
+  const max = Math.max(1, ...r.data.map(z => z.n));
+  r.data.forEach(z => L.circle([z.lat, z.lng], { radius: 150, color: '#c2410c', weight: 1, fillColor: '#ff3d00', fillOpacity: 0.25 + 0.6 * z.n / max }).bindTooltip(z.n + ' chamados').addTo(camadaCalor));
+  mapaCalor.invalidateSize();
+  if (r.data.length) mapaCalor.fitBounds(r.data.map(z => [z.lat, z.lng]), { padding: [40, 40], maxZoom: 16 });
+  $('calor-nota').textContent = r.data.length ? `Quanto mais forte a cor, mais chamados (cada círculo cobre cerca de 300 m). Total de zonas: ${r.data.length}.` : 'Ainda não há chamados neste período.';
+}
+function csv(linhas){
+  const cab = ['Nº', 'Data', 'Hora', 'Situação', 'Passageiro', 'Mototaxista', 'Colete', 'Valor (R$)', 'Cancelado por'];
+  const esc = v => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\ufeff' + [cab, ...linhas.map(c => [c.id, c.data, c.hora, c.situacao, c.passageiro, c.mototaxista, c.colete, c.valor == null ? '' : String(c.valor).replace('.', ','), c.cancelado_por])].map(l => l.map(esc).join(';')).join('\r\n');
+}
+async function ranking(){
+  const r = await db.rpc('ranking_indicacoes'); const el = $('ranking');
+  if (r.error) return el.textContent = r.error.message;
+  el.textContent = r.data.map((x, i) => `${i + 1}. ${x.nome} — ${x.com_corrida} com corrida, ${x.cadastrados} cadastrados`).join('\n') || 'Ninguém indicou ainda.';
+}
 async function carregar(){
+  campanhas(); calor(); ranking();
   await carregarPixAdmin();
   carregarArea();
   relatorio();
@@ -155,14 +222,29 @@ async function carregar(){
   erro();
   desenharCobranca(r.data);
   const grupos = { pendentes: [], aprovados: [], bloqueados: [] };
+  const npend = r.data.filter(m => !m.aprovado && !m.bloqueado).length;
+  $('titulo-pendentes').textContent = 'Aguardando aprovação' + (npend ? ' (' + npend + ')' : '');
+  document.title = (npend ? '(' + npend + ') ' : '') + 'MotoMauá Administrador';
   r.data.forEach(m => grupos[m.aprovado ? 'aprovados' : m.bloqueado ? 'bloqueados' : 'pendentes'].push(m));
   for (const [nome, lista] of Object.entries(grupos)) {
     $(nome).replaceChildren(...lista.map(m => {
       const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
-      c.textContent = `${m.nome}\nCPF: ${m.cpf}\nTelefone: ${m.telefone}\nColete: ${m.colete} • Placa: ${m.placa}\nCNH: ${m.cnh}` +
+      c.textContent = `${m.nome}\nCPF: ${m.cpf}\nNascimento: ${m.nascimento ? m.nascimento.split('-').reverse().join('/') + ' (' + idadeEm(m.nascimento) + ' anos)' : 'não informado'}\nTelefone: ${m.telefone}\nColete: ${m.colete} • Placa: ${m.placa}\nCNH: ${m.cnh}` +
         (m.pago_ate ? `\nPago até: ${m.pago_ate.split('-').reverse().join('/')}` : '');
       const a = document.createElement('div'); a.className = 'acoes';
       if (!m.aprovado) a.append(botao('Aprovar', 'ok', () => mudar(m, true)));
+      if (!m.aprovado && nome === 'pendentes') a.append(botao('Aprovar e avisar 💬', 'ok', async () => {
+        if (!confirm('Aprovar ' + m.nome + '?')) return;
+        const r = await db.rpc('aprovar', { p_moto: m.id, p_aprovado: true });
+        if (r.error) return erro(r.error.message);
+        const site = location.origin + location.pathname.replace(/[^/]*$/, '');
+        const ate = m.pago_ate ? m.pago_ate.split('-').reverse().join('/') : '';
+        const msg = `Olá, ${m.nome.split(' ')[0]}! Seu cadastro no MotoMauá foi aprovado ✅. Entre com seu CPF e senha em ${site}, toque em "Livre" e comece a receber chamados.` + (ate ? ` Você tem acesso grátis até ${ate}.` : '') + ' Boa corrida! 🏍️';
+        const l = document.createElement('a'); l.className = 'botao'; l.target = '_blank'; l.rel = 'noopener'; l.textContent = '💬 Avisar ' + m.nome.split(' ')[0] + ' no WhatsApp';
+        l.href = 'https://wa.me/55' + m.telefone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+        l.style.gridColumn = '1 / -1'; a.replaceChildren(l);
+      }));
+      a.append(botao('Corrigir dados', '', () => corrigir(m)));
       if (nome !== 'bloqueados') a.append(botao(m.aprovado ? 'Bloquear' : 'Recusar', '', () => mudar(m, false)));
       if (m.aprovado) a.append(botao('Recebi R$ 29,90', 'ok', async () => {
         if (!confirm('Registrar 1 mês pago para ' + m.nome + '?')) return;
@@ -189,6 +271,24 @@ async function carregar(){
   $('atualizar').onclick = carregar;
   $('dias').onchange = relatorio;
   $('busca').oninput = desenharPassageiros;
+  $('calor-dias').onchange = $('calor-hora').onchange = calor;
+  const hoje = new Date(); for (let i = 0; i < 6; i++) { const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const o = document.createElement('option'); o.value = d.getFullYear() + '-' + (d.getMonth() + 1); o.textContent = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); $('mes').append(o); }
+  $('baixar').onclick = async () => {
+    const [ano, mes] = $('mes').value.split('-').map(Number);
+    const r = await db.rpc('relatorio_mes', { p_ano: ano, p_mes: mes });
+    if (r.error) return erro(r.error.message);
+    if (!r.data.length) return alert('Nenhuma chamada neste mês.');
+    const blob = new Blob([csv(r.data)], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `MotoMaua-${ano}-${String(mes).padStart(2, '0')}.csv`; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+  $('c-salvar').onclick = async () => {
+    if (!$('c-titulo').value.trim() || !$('c-texto').value.trim()) return alert('Preencha o título e o texto.');
+    const r = await db.rpc('salvar_campanha', { p_titulo: $('c-titulo').value, p_texto: $('c-texto').value, p_publico: $('c-publico').value, p_fim: $('c-fim').value || null });
+    if (r.error) return alert(r.error.message);
+    $('c-titulo').value = $('c-texto').value = $('c-fim').value = ''; campanhas(); alert('Aviso publicado.');
+  };
   $('mp-salvar').onclick = async () => {
     const valor = parseFloat($('mp-valor').value.replace(',', '.')), faltas = parseInt($('mp-faltas').value, 10) || faltasConfig;
     if (isNaN(valor)) return alert('Informe o valor da mensalidade.');

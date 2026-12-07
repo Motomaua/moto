@@ -9,13 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="MotoMauá">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=17">
+<link rel="stylesheet" href="estilo.css?v=18">
 <meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
 <img class="logo-grande" src="logo.png" alt="MotoMauá, mobilidade do bairro">
-<p>chamou, chegou. <small>(teste 17)</small></p>
+<p>chamou, chegou. <small>(teste 18)</small></p>
 <div class="duas">
   <button type="button" id="aba-entrar" aria-pressed="true">Entrar</button>
   <button type="button" id="aba-criar" aria-pressed="false">Criar cadastro</button>
@@ -29,12 +29,13 @@
   <input id="cpf" placeholder="CPF" aria-label="CPF" inputmode="numeric" autocomplete="username">
   <input id="senha" type="password" placeholder="Senha (mínimo 6)" aria-label="Senha" autocomplete="current-password">
   <div id="extra" hidden>
-    <input id="nome" placeholder="Nome completo" aria-label="Nome completo">
-    <input id="telefone" placeholder="Telefone com DDD" aria-label="Telefone com DDD" inputmode="tel">
+    <input id="nome" placeholder="Nome completo (igual ao documento)" aria-label="Nome completo" autocomplete="name">
+    <label class="campo-data">Data de nascimento<input id="nasc" type="date" aria-label="Data de nascimento" max="2100-01-01"></label>
+    <input id="telefone" placeholder="Celular com DDD (ex.: 92 99999-9999)" aria-label="Celular com DDD" inputmode="tel" autocomplete="tel">
     <div id="dados-moto" hidden>
       <input id="colete" placeholder="Número do colete" aria-label="Número do colete">
-      <input id="placa" placeholder="Placa da moto" aria-label="Placa da moto">
-      <input id="cnh" placeholder="Número da CNH" aria-label="Número da CNH">
+      <input id="placa" placeholder="Placa da moto (ex.: ABC1D23)" aria-label="Placa da moto" autocapitalize="characters">
+      <input id="cnh" placeholder="Número da CNH (11 números)" aria-label="Número da CNH" inputmode="numeric">
     </div>
     <label class="aceite"><input type="checkbox" id="aceito"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos e a Política de Privacidade</a></span></label>
   </div>
@@ -52,10 +53,11 @@
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=17"></script>
+<script src="comum.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db, criando = false, moto = false;
+try { const r = new URLSearchParams(location.search).get('ref'); if (r) localStorage.setItem('ref', r.slice(0, 20)); } catch {}
 const v = id => $(id).value.trim(), num = id => v(id).replace(/\D/g,'');
 function erro(m){ $('erro').textContent = m || ''; $('erro').hidden = !m; }
 function desenhar(){
@@ -83,13 +85,30 @@ async function abrir(id){
 }
 function completar(){ criando = true; desenhar(); erro('Complete seu cadastro: confira os dados e toque em Cadastrar.'); }
 
+function foneLimpo(t){ return t.length > 11 && t.startsWith('55') ? t.slice(2) : t; }
+function validarDados(){
+  if (!/^\S+( \S+)+$/.test(v('nome').replace(/\s+/g, ' ')) || v('nome').length < 5) return 'Informe o nome completo (nome e sobrenome).';
+  const n = $('nasc').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(n)) return 'Informe a data de nascimento.';
+  const idade = idadeEm(n), minimo = moto ? 18 : 16;
+  if (idade < 0 || idade > 100) return 'Data de nascimento inválida.';
+  if (idade < minimo) return 'Idade mínima para ' + (moto ? 'mototaxista' : 'passageiro') + ': ' + minimo + ' anos.';
+  if (!/^[1-9][1-9]9\d{8}$/.test(foneLimpo(num('telefone')))) return 'Celular inválido. Digite DDD + número (ex.: 92 99999-9999).';
+  if (moto) {
+    if (!v('colete')) return 'Informe o número do colete.';
+    if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(v('placa').replace(/[^A-Za-z0-9]/g, '').toUpperCase())) return 'Placa inválida. Exemplo: ABC1D23.';
+    if (num('cnh').length !== 11) return 'CNH inválida: são 11 números.';
+  }
+  return '';
+}
 async function enviar(){
   const cpf = num('cpf'), password = $('senha').value;
   if (cpf.length !== 11 || password.length < 6) return erro('Informe o CPF (11 números) e a senha (mínimo 6).');
   if (criando && !cpfValido(cpf)) return erro('CPF inválido. Confira os números.');
   if (criando && !$('aceito').checked) return erro('Para se cadastrar, aceite os termos.');
-  if (criando && (!v('nome') || num('telefone').length < 10 || (moto && (!v('colete') || !v('placa') || !v('cnh')))))
-    return erro('Preencha todos os campos.');
+  if (criando) {
+    const e = validarDados(); if (e) return erro(e);
+  }
   // o CPF vira um identificador interno de login; nenhum e-mail é enviado
   const email = cpf + '@jucarhaif-rgb.github.io';
   let r = await db.auth.signInWithPassword({ email, password });
@@ -99,11 +118,12 @@ async function enviar(){
   const id = r.data.session.user.id;
   if (await abrir(id)) return;
   if (!criando) return completar();
-  const base = { id, nome: v('nome'), telefone: num('telefone'), termos_em: new Date().toISOString() };
+  const base = { id, nome: v('nome').replace(/\s+/g, ' '), nascimento: $('nasc').value, telefone: foneLimpo(num('telefone')), termos_em: new Date().toISOString() };
   const g = moto
-    ? await db.from('mototaxistas').insert({ ...base, cpf, colete: v('colete'), placa: v('placa').toUpperCase(), cnh: v('cnh') })
+    ? await db.from('mototaxistas').insert({ ...base, cpf, colete: v('colete'), placa: v('placa').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), cnh: num('cnh') })
     : await db.from('passageiros').insert(base);
-  if (g.error) return erro(g.error.code === '23505' ? 'Telefone ou colete já cadastrado.' : g.error.message);
+  if (g.error) return erro(g.error.code === '23505' ? 'Telefone, CPF ou colete já cadastrado.' : g.error.message);
+  if (!moto) { try { const c = localStorage.getItem('ref'); if (c) { await db.rpc('registrar_indicacao', { p_codigo: c }); localStorage.removeItem('ref'); } } catch {} }
   await abrir(id);
 }
 $('form').onsubmit = async e => {

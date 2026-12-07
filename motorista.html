@@ -7,13 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="estilo.css?v=17">
+<link rel="stylesheet" href="estilo.css?v=18">
 <meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Piloto</small></div><span class="versao">teste 17</span></header>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Piloto</small></div><span class="versao">teste 18</span></header>
 <p id="erro" role="alert" hidden></p>
+<div id="avisos"></div>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
 <p id="mensalidade"></p>
@@ -33,6 +34,18 @@
     <button data-s="offline">Offline</button>
   </div>
     <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
+  <section id="parado" hidden>
+    <strong id="parado-titulo"></strong>
+    <p id="parado-texto"></p>
+    <a class="botao" id="parado-mapa" target="_blank" rel="noopener" hidden>🗺️ Abrir no mapa</a>
+    <button id="parado-ver">📍 Onde há mais chamados agora?</button>
+    <button id="parado-ok">Agora não</button>
+  </section>
+  <div id="perfil"></div>
+  <details id="ganhos"><summary>💰 Meus ganhos</summary>
+    <div class="cartao-ganho" id="ganhos-quadro"></div>
+    <p id="ganhos-nota" style="color:var(--suave);font-size:14px;margin-top:10px">Os valores vêm do que você digita ao finalizar a corrida (opcional).</p>
+  </details>
   <details id="pix"><summary>💸 Meu Pix para receber</summary>
     <p id="pix-estado"></p>
     <p>O passageiro vê o nome e a chave e pode <b>copiar</b>:</p>
@@ -59,6 +72,7 @@
   <button id="desistir" hidden>↩️ Desistir desta corrida</button>
   <button id="cancelar-moto" hidden>❌ Passageiro não apareceu (cancelar)</button>
   <button class="verde" id="iniciar-corrida" hidden>▶️ Iniciar corrida</button>
+  <input id="valor" inputmode="decimal" placeholder="Valor combinado em R$ (opcional)" aria-label="Valor da corrida" hidden>
   <button class="verde" id="finalizar" hidden>Finalizar corrida</button>
 </section>
 <section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div>
@@ -75,7 +89,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=17"></script>
+<script src="comum.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 function diasPara(d){ const [a, m, x] = d.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, x) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); }
@@ -134,6 +148,9 @@ async function atualizar(){
     $('cob-copiar').onclick = async () => { try { await navigator.clipboard.writeText(pixMensal.chave); $('cob-copiar').textContent = '✅ Copiado'; } catch { $('cob-copiar').textContent = 'Segure o texto para copiar'; } setTimeout(() => $('cob-copiar').textContent = 'Copiar chave Pix', 2500); };
     $('cob-avisar').href = 'https://wa.me/5592992219439?text=' + encodeURIComponent('Olá! Paguei a mensalidade do MotoMauá. Nome: ' + (dados.nome || '') );
   }
+  const parado = d.status === 'livre' && d.livre_min >= 30 && !d.oferta && !d.corrida && Date.now() > parouAte;
+  if (parado && $('parado').hidden) { $('parado-titulo').textContent = '⏱️ Você está Livre há ' + d.livre_min + ' min sem corrida'; $('parado-texto').textContent = 'Quer ver onde costuma haver mais chamados neste horário?'; $('parado-mapa').hidden = true; }
+  $('parado').hidden = !parado;
   $('hoje').textContent = '✅ Corridas finalizadas hoje: ' + (d.hoje || 0);
   $('hoje').hidden = false;
   $('pix-estado').textContent = d.pix_qr || d.pix_chave ? '✅ Pix cadastrado. O passageiro vê quando você chega.' : '⚠️ Pix ainda não cadastrado.';
@@ -148,6 +165,7 @@ async function atualizar(){
     $('cheguei').hidden = c.chegou;
     $('iniciar-corrida').hidden = !c.chegou || c.iniciada;
     $('finalizar').hidden = !c.iniciada;
+    $('valor').hidden = !c.iniciada;
     const falta = 180 - (c.espera || 0);
     $('desistir').hidden = c.iniciada;
     $('mostrar-qr').hidden = !(d.pix_qr || d.pix_chave);
@@ -201,6 +219,9 @@ async function iniciar(){
   if (!session) return location.replace('./');
   session_id = session.user.id;
   await exigirFoto(db, session.user.id, 'mototaxistas');
+  await exigirNascimento(db, session.user.id, 'mototaxistas');
+  montarPerfil(db, session.user.id, 'mototaxistas', 'perfil');
+  mostrarAvisos(db, 'mototaxistas', 'avisos');
   comecar();
 }
 document.addEventListener('click', () => {
@@ -246,7 +267,13 @@ $('iniciar-corrida').onclick = async () => {
   if (!r.error) erro();
   atualizar();
 };
-$('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
+$('finalizar').onclick = async () => {
+  const txt = $('valor').value.trim().replace(',', '.'), v = txt === '' ? null : Number(txt);
+  if (v !== null && (isNaN(v) || v < 0 || v > 1000)) return erro('Valor inválido. Use só números, por exemplo 8,50.');
+  const r = await rpc('finalizar', { p_chamado: dados.corrida.id, p_valor: v });
+  if (!r.error) { erro(); $('valor').value = ''; }
+  atualizar();
+};
 function marcar(n){ nota = n; [...$('estrelas').children].forEach((b, i) => b.textContent = i < n ? '★' : '☆'); }
 $('enviar-nota').onclick = async () => {
   if (!nota) return erro('Toque nas estrelas para dar a nota.');
@@ -280,6 +307,25 @@ $('pix-salvar').onclick = async () => {
     if (!r.error) { $('pix-arquivo').value = ''; $('pix-estado').textContent = '✅ Pix salvo.'; }
   } catch (x) { erro('Não deu certo: ' + x.message); }
   $('pix-salvar').disabled = false; atualizar();
+};
+async function ganhos(){
+  const r = await db.rpc('ganhos_moto'); if (r.error || !r.data) return;
+  const q = [['Hoje', r.data.hoje], ['7 dias', r.data.semana], ['Mês', r.data.mes]];
+  $('ganhos-quadro').replaceChildren(...q.map(([t, g]) => { const d = document.createElement('div'); d.innerHTML = '<small></small><b></b><small></small>';
+    d.children[0].textContent = t; d.children[1].textContent = reais(g.valor); d.children[2].textContent = g.corridas + (g.corridas === 1 ? ' corrida' : ' corridas'); return d; }));
+  const sem = r.data.mes.sem_valor; $('ganhos-nota').textContent = 'Os valores vêm do que você digita ao finalizar a corrida (opcional).' + (sem ? ` Neste mês, ${sem} corrida(s) ficaram sem valor.` : '');
+}
+$('ganhos').addEventListener('toggle', () => { if ($('ganhos').open) ganhos(); });
+let parouAte = 0;
+$('parado-ok').onclick = () => { parouAte = Date.now() + 30 * 60000; $('parado').hidden = true; };
+$('parado-ver').onclick = async () => {
+  const r = await rpc('demanda_zonas', { p_dias: 14, p_agora: true });
+  if (r.error) return;
+  const z = r.data && r.data[0];
+  if (!z) { $('parado-texto').textContent = 'Ainda não há chamados suficientes neste horário para indicar uma região.'; return; }
+  const eu = posicao ? ' A cerca de ' + textoDistancia(distanciaM(posicao.latitude, posicao.longitude, z.lat, z.lng)) + ' de você.' : '';
+  $('parado-texto').textContent = `Região com mais chamados nos últimos 14 dias, neste horário (${z.n} chamados).${eu}`;
+  $('parado-mapa').href = `https://www.google.com/maps/search/?api=1&query=${z.lat},${z.lng}`; $('parado-mapa').hidden = false;
 };
 $('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
 iniciar();

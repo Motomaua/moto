@@ -7,13 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="estilo.css?v=17">
+<link rel="stylesheet" href="estilo.css?v=18">
 <meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
-<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Passageiro</small></div><span class="versao">teste 17</span></header>
+<header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Passageiro</small></div><span class="versao">teste 18</span></header>
 <p id="erro" role="alert" hidden></p>
+<div id="avisos"></div>
 <p id="carregando">Carregando…</p>
 <section id="inicio" hidden>
   <h1>Precisa de um mototáxi?</h1>
@@ -26,6 +27,16 @@
     <input id="fav-colete" placeholder="Número do colete" aria-label="Número do colete">
     <button id="fav-add">Adicionar</button>
     <p id="fav-msg" role="status"></p>
+  </details>
+  <div id="perfil"></div>
+  <details id="hist"><summary>🕘 Minhas corridas</summary>
+    <div id="hist-lista"><p>Carregando…</p></div>
+  </details>
+  <details id="conv"><summary>🎁 Indique um amigo</summary>
+    <p>Mande seu link. Quando seu amigo pedir a primeira corrida, ele conta nas suas indicações.</p>
+    <p id="conv-num" style="font-weight:700"></p>
+    <a class="botao" id="conv-wpp" target="_blank" rel="noopener">💬 Enviar pelo WhatsApp</a>
+    <button id="conv-copiar">Copiar meu link</button>
   </details>
 </section>
 <section id="procurando" hidden>
@@ -66,7 +77,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=17"></script>
+<script src="comum.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 let mapaPass = null;
@@ -177,6 +188,9 @@ async function iniciar(){
   if (r.error) { $('carregando').hidden = true; return erro(r.error.message); }
   if (!r.data) return location.replace('./');
   await exigirFoto(db, session.user.id, 'passageiros');
+  await exigirNascimento(db, session.user.id, 'passageiros');
+  montarPerfil(db, session.user.id, 'passageiros', 'perfil');
+  mostrarAvisos(db, 'passageiros', 'avisos');
   ciclo();
 }
 
@@ -247,6 +261,39 @@ $('favoritar').onclick = async () => {
   if (r.error) setTimeout(() => $('favoritar').textContent = '⭐ Adicionar aos meus preferidos', 3500);
 };
 $('favs').addEventListener('toggle', () => { if ($('favs').open) favoritos(''); });
+function recibo(c){
+  return `RECIBO MotoMauá nº ${c.id}\nData: ${c.quando}\nMototaxista: ${c.moto} (colete ${c.colete}, placa ${c.placa})\nValor combinado: ${c.valor != null ? reais(c.valor) + ' (informado pelo mototaxista)' : 'não informado'}\nO pagamento foi feito direto ao mototaxista. Este é um registro simples da corrida.`;
+}
+async function historico(){
+  const r = await db.rpc('historico_passageiro'); const el = $('hist-lista');
+  if (r.error) return el.textContent = r.error.message;
+  if (!r.data.length) return el.textContent = 'Você ainda não fez corridas.';
+  el.replaceChildren(...r.data.map(c => {
+    const d = document.createElement('div'); d.className = 'item-corrida';
+    const nome = { finalizado: 'Concluída', cancelado: 'Cancelada', procurando: 'Procurando', aceito: 'Em andamento' }[c.situacao] || c.situacao;
+    d.textContent = `${c.quando} • ${nome}` + (c.moto ? `\n${c.moto} (colete ${c.colete})` : '') + (c.valor != null ? `\n${reais(c.valor)}` : '');
+    if (c.situacao === 'finalizado') {
+      const b = document.createElement('button'); b.textContent = '🧾 Compartilhar recibo';
+      b.onclick = () => { const t = recibo(c); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); };
+      d.append(b);
+    }
+    return d;
+  }));
+}
+let linkConvite = '';
+async function convite(){
+  const r = await db.rpc('meu_convite'); if (r.error || !r.data) return;
+  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  linkConvite = base + '?ref=' + r.data.codigo;
+  $('conv-num').textContent = `Amigos cadastrados: ${r.data.cadastrados} • Já pediram corrida: ${r.data.com_corrida}`;
+  $('conv-wpp').href = 'https://wa.me/?text=' + encodeURIComponent('🏍️ Chame mototáxi no Mauazinho pelo celular com o MotoMauá! Cadastre-se aqui: ' + linkConvite);
+}
+$('conv-copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(linkConvite); $('conv-copiar').textContent = '✅ Link copiado'; } catch { $('conv-copiar').textContent = linkConvite; }
+  setTimeout(() => $('conv-copiar').textContent = 'Copiar meu link', 3000);
+};
+$('hist').addEventListener('toggle', () => { if ($('hist').open) historico(); });
+$('conv').addEventListener('toggle', () => { if ($('conv').open) convite(); });
 $('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };
 $('sair').onclick = async () => { chamando = false; await db.auth.signOut(); location.replace('./'); };
 iniciar();
