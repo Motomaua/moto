@@ -110,3 +110,16 @@ button#indo{min-height:92px;font-size:28px;font-weight:900}
 
 .campo-data{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--suave)}
 .campo-data input{font:inherit;color:var(--texto,inherit)}
+
+#abas{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:10px 16px;background:var(--fundo);position:sticky;top:var(--topo,72px);z-index:4;border-bottom:1px solid var(--borda);scrollbar-width:none}
+#abas::-webkit-scrollbar{display:none}
+#abas button{min-height:44px;font-size:15px;padding:0 14px;white-space:nowrap;flex:none}
+.badge{background:#c0392b;color:#fff;border-radius:999px;font-size:12px;padding:1px 8px;margin-left:6px}
+.aba{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+h3{margin:10px 0 0;font-size:16px}
+.lista-pessoas{display:flex;flex-direction:column;gap:8px}
+details.pessoa summary span{display:block}
+details.pessoa summary small{display:block;font-weight:400;color:var(--suave)}
+details.pessoa .dados{white-space:pre-line;overflow-wrap:anywhere}
+#faixa{position:sticky;top:var(--topo,72px);z-index:6;margin-top:8px}
+.aba[hidden],#faixa[hidden]{display:none}

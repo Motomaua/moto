@@ -14,27 +14,48 @@
 <main>
 <header class="topo"><img src="marca.png" alt=""><div class="marca">Moto<b>Mauá</b><small>Administrador</small></div><span class="versao">teste 18</span></header>
 <p id="erro" role="alert" hidden></p>
-<button id="atualizar">Atualizar lista</button>
+<a id="faixa" class="botao ok" target="_blank" rel="noopener" hidden></a>
+<nav id="abas" aria-label="Seções">
+  <button type="button" data-aba="inicio" aria-pressed="true">🏠 Início <span class="badge" id="b-inicio" hidden></span></button>
+  <button type="button" data-aba="motos" aria-pressed="false">🏍️ Mototáxis</button>
+  <button type="button" data-aba="pass" aria-pressed="false">👥 Passageiros</button>
+  <button type="button" data-aba="aval" aria-pressed="false">⭐ Avaliações</button>
+  <button type="button" data-aba="cobr" aria-pressed="false">💰 Cobrança</button>
+  <button type="button" data-aba="ferr" aria-pressed="false">⚙️ Ferramentas</button>
+</nav>
+
+<section class="aba" id="aba-inicio">
+<button id="atualizar">Atualizar</button>
+<h2 id="titulo-pendentes">Aguardando aprovação</h2>
+<h3>Mototaxistas <span id="n-pend-motos"></span></h3><div id="pendentes" class="lista-pessoas"></div>
+<h3>Passageiros <span id="n-pend-pass"></span></h3><div id="pend-pass" class="lista-pessoas"></div>
+<h2>Relatório</h2>
+<select id="dias" aria-label="Período"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
+<div id="resumo" class="cartao"></div>
+
+</section>
+
+<section class="aba" id="aba-motos" hidden>
+<input id="busca-moto" placeholder="Buscar por nome, telefone, CPF, colete ou placa" aria-label="Buscar mototaxista">
+<h2>Aprovados <span id="n-motos-ok"></span></h2><div id="aprovados" class="lista-pessoas"></div>
+<h2>Recusados ou bloqueados <span id="n-motos-bloq"></span></h2><div id="bloqueados" class="lista-pessoas"></div>
+</section>
+
+<section class="aba" id="aba-pass" hidden>
+<input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro">
+<h2>Aprovados <span id="n-pass-ok"></span></h2><div id="passageiros" class="lista-pessoas"></div>
+<h2>Recusados ou bloqueados <span id="n-pass-bloq"></span></h2><div id="pass-bloq" class="lista-pessoas"></div>
+</section>
+
+<section class="aba" id="aba-aval" hidden>
 <h2>Comentários das avaliações</h2>
-<div id="comentarios" class="cartao">Carregando…</div>
-<h2>Campanhas e avisos</h2>
-<details><summary>Criar aviso para os usuários</summary>
-<div class="cartao form">
-  <input id="c-titulo" placeholder="Título (ex.: Promoção de estreia)" aria-label="Título" maxlength="80">
-  <textarea id="c-texto" placeholder="Texto do aviso" aria-label="Texto" maxlength="400" rows="3"></textarea>
-  <select id="c-publico" aria-label="Para quem"><option value="todos">Todos</option><option value="passageiros">Só passageiros</option><option value="mototaxistas">Só mototaxistas</option></select>
-  <input id="c-fim" type="date" aria-label="Mostrar até (opcional)">
-  <button id="c-salvar" class="ok">Publicar aviso</button>
-</div></details>
-<div id="campanhas"></div>
-<h2>Mapa de calor dos chamados</h2>
-<div class="duas"><select id="calor-dias" aria-label="Período"><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="30">30 dias</option></select>
-<select id="calor-hora" aria-label="Horário"><option value="0">Qualquer horário</option><option value="1">Só neste horário</option></select></div>
-<div id="calor"></div><p id="calor-nota" style="color:var(--suave);font-size:14px"></p>
-<h2>Planilha do mês</h2>
-<div class="cartao form"><select id="mes" aria-label="Mês"></select><button id="baixar">⬇️ Baixar planilha (CSV)</button></div>
-<h2>Indicações de passageiros</h2>
-<details><summary>Quem mais indicou amigos</summary><div id="ranking" class="cartao lista">Carregando…</div></details>
+<div id="comentarios" class="lista-pessoas">Carregando…</div>
+<details><summary>Por mototaxista</summary><div id="por-moto" class="cartao"></div></details>
+<details><summary>Últimas chamadas e avaliações</summary><div id="ultimas" class="cartao"></div></details>
+
+</section>
+
+<section class="aba" id="aba-cobr" hidden>
 <h2>Mensalidades a cobrar</h2>
 <div id="cobrar" class="cartao lista">Carregando…</div>
 <details><summary>Meu Pix para receber as mensalidades</summary>
@@ -45,6 +66,32 @@
   <input id="mp-faltas" placeholder="Faltas para bloquear passageiro (ex.: 3)" aria-label="Faltas para bloquear" inputmode="numeric">
   <button id="mp-salvar" class="ok">Salvar</button>
 </div></details>
+
+<h2>Planilha do mês</h2>
+<div class="cartao form"><select id="mes" aria-label="Mês"></select><button id="baixar">⬇️ Baixar planilha (CSV)</button></div>
+
+</section>
+
+<section class="aba" id="aba-ferr" hidden>
+<h2>Campanhas e avisos</h2>
+<details><summary>Criar aviso para os usuários</summary>
+<div class="cartao form">
+  <input id="c-titulo" placeholder="Título (ex.: Promoção de estreia)" aria-label="Título" maxlength="80">
+  <textarea id="c-texto" placeholder="Texto do aviso" aria-label="Texto" maxlength="400" rows="3"></textarea>
+  <select id="c-publico" aria-label="Para quem"><option value="todos">Todos</option><option value="passageiros">Só passageiros</option><option value="mototaxistas">Só mototaxistas</option></select>
+  <input id="c-fim" type="date" aria-label="Mostrar até (opcional)">
+  <button id="c-salvar" class="ok">Publicar aviso</button>
+</div></details>
+<div id="campanhas"></div>
+
+<h2>Mapa de calor dos chamados</h2>
+<div class="duas"><select id="calor-dias" aria-label="Período"><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="30">30 dias</option></select>
+<select id="calor-hora" aria-label="Horário"><option value="0">Qualquer horário</option><option value="1">Só neste horário</option></select></div>
+<div id="calor"></div><p id="calor-nota" style="color:var(--suave);font-size:14px"></p>
+
+<h2>Indicações de passageiros</h2>
+<details><summary>Quem mais indicou amigos</summary><div id="ranking" class="cartao lista">Carregando…</div></details>
+
 <h2>Área de atendimento</h2>
 <div class="cartao form">
   <p id="area-estado"></p>
@@ -55,23 +102,15 @@
   <label><input type="checkbox" id="area-ativa"> <span>Só aceitar chamados dentro da área</span></label>
   <button id="area-salvar" class="ok">Salvar área</button>
 </div>
-<h2>Relatório</h2>
-<select id="dias" aria-label="Período"><option value="1">Últimas 24 horas</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
-<div id="resumo" class="cartao"></div>
-<details><summary>Por mototaxista</summary><div id="por-moto" class="cartao"></div></details>
-<details><summary>Últimas chamadas e avaliações</summary><div id="ultimas" class="cartao"></div></details>
-<h2>Passageiros</h2>
-<input id="busca" placeholder="Buscar por nome, telefone ou CPF" aria-label="Buscar passageiro">
-<div id="passageiros"></div>
+
 <h2>Redefinir senha</h2>
 <input id="r-cpf" placeholder="CPF da pessoa" aria-label="CPF da pessoa" inputmode="numeric">
 <input id="r-senha" placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autocomplete="off">
 <button id="redefinir">Redefinir senha</button>
-<h2 id="titulo-pendentes">Aguardando aprovação</h2><div id="pendentes"></div>
-<h2>Aprovados</h2><div id="aprovados"></div>
-<h2>Recusados ou bloqueados</h2><div id="bloqueados"></div>
+
 <a class="botao" href="passageiro.html">Usar como passageiro (se tiver cadastro)</a>
 <button id="sair">Sair da conta</button>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -83,12 +122,6 @@ function erro(m){ $('erro').textContent = m || ''; $('erro').hidden = !m; }
 function botao(texto, classe, acao){
   const b = document.createElement('button'); b.textContent = texto; b.className = classe; b.onclick = acao; return b;
 }
-async function mudar(m, aprovado){
-  if (!confirm((aprovado ? 'Aprovar ' : 'Recusar ou bloquear ') + m.nome + '?')) return;
-  const r = await db.rpc('aprovar', { p_moto: m.id, p_aprovado: aprovado });
-  if (r.error) return erro(r.error.message);
-  carregar();
-}
 async function relatorio(){
   const r = await db.rpc('relatorio', { p_dias: +$('dias').value });
   if (r.error) return erro(r.error.message);
@@ -99,37 +132,118 @@ async function relatorio(){
   $('por-moto').textContent = d.motos.map(m => `${m.nome} (colete ${m.colete})\nAceitas ${m.aceitas} • Finalizadas ${m.finalizadas} • Rejeitadas ${m.rejeitadas} • Nota ${m.nota}`).join('\n\n') || 'Nenhum.';
   $('ultimas').textContent = d.ultimas.map(c => `${c.quando} • ${c.situacao}\n${c.passageiro} → ${c.moto ?? 'sem mototaxista'}\nNota do mototaxista: ${c.nota_moto ?? '-'} • do passageiro: ${c.nota_passageiro ?? '-'}`).join('\n\n') || 'Nenhuma.';
 }
-let passageiros = [];
-function desenharPassageiros(){
-  const q = $('busca').value.trim().toLowerCase();
-  const lista = passageiros.filter(p => !q || (p.nome + ' ' + p.telefone + ' ' + p.cpf).toLowerCase().includes(q));
-  $('passageiros').replaceChildren(...lista.map(p => {
-    const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
-    c.textContent = `${p.nome}${p.bloqueado ? ' (BLOQUEADO)' : ''}\nCPF: ${p.cpf}${p.nascimento ? ' • Nasc.: ' + p.nascimento.split('-').reverse().join('/') : ''}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}\nFaltas (não apareceu): ${p.faltas}`;
-    const f = document.createElement('img'); f.alt = 'Selfie de ' + p.nome; f.hidden = true;
-    f.style.cssText = 'display:block;width:120px;border-radius:10px;margin-top:8px';
-    if (p.tem_foto) mostrarFoto(db, f, p.id);
-    const a = document.createElement('div'); a.className = 'acoes';
-    a.append(botao('Corrigir dados', '', () => corrigir(p)));
-    a.append(botao(p.bloqueado ? 'Desbloquear' : 'Bloquear', p.bloqueado ? 'ok' : '', async () => {
-      if (!confirm((p.bloqueado ? 'Desbloquear ' : 'Bloquear ') + p.nome + '?')) return;
-      const r = await db.rpc('bloquear_passageiro', { p_id: p.id, p_bloqueado: !p.bloqueado });
-      if (r.error) return erro(r.error.message);
-      carregarPassageiros();
+const dmy = d => d ? d.split('-').reverse().join('/') : '';
+const norm = t => (t || '').toLowerCase();
+let abaAtual = 'inicio', motos = [], passageiros = [], comentarios = [];
+function trocarAba(n){
+  abaAtual = n;
+  document.querySelectorAll('.aba').forEach(x => x.hidden = x.id !== 'aba-' + n);
+  document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === n));
+  try { sessionStorage.setItem('aba', n); } catch {}
+  if (n === 'ferr') calor();
+  window.scrollTo(0, 0);
+}
+// estado: pendente (novo), aprovado, bloqueado (recusado ou bloqueado depois)
+function grupo(p){ return p.bloqueado ? 'bloq' : p.aprovado ? 'ok' : 'pend'; }
+function linkWpp(tipo, p, volta){
+  const site = location.origin + location.pathname.replace(/[^/]*$/, ''), n = p.nome.split(' ')[0];
+  let msg;
+  if (volta) msg = `Olá, ${n}! Seu acesso ao MotoMauá foi liberado ✅. Entre com seu CPF e senha em ${site}.`;
+  else if (tipo === 'moto') msg = `Olá, ${n}! Seu cadastro no MotoMauá foi aprovado ✅. Entre com seu CPF e senha em ${site}, toque em "Livre" e comece a receber chamados.` + (p.pago_ate ? ` Você tem acesso grátis até ${dmy(p.pago_ate)}.` : '') + ' Boa corrida! 🏍️';
+  else msg = `Olá, ${n}! Seu cadastro no MotoMauá foi aprovado ✅. Entre com seu CPF e senha em ${site} e toque em CHAMAR sempre que precisar de um mototáxi. 🏍️`;
+  return 'https://wa.me/55' + p.telefone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+}
+// Aprova e abre o WhatsApp com a mensagem pronta (a janela é aberta no toque, antes da resposta do servidor)
+async function aprovarEAvisar(tipo, p, volta){
+  let w = null; try { w = window.open('about:blank', '_blank'); } catch {}
+  const r = tipo === 'moto' ? await db.rpc('aprovar', { p_moto: p.id, p_aprovado: true }) : await db.rpc('aprovar_passageiro', { p_id: p.id, p_aprovado: true });
+  if (r.error) { if (w) w.close(); return erro(r.error.message); }
+  const url = linkWpp(tipo, p, volta);
+  if (w) w.location.href = url;
+  const f = $('faixa'); f.href = url; f.textContent = '✅ ' + p.nome.split(' ')[0] + ' aprovado. Toque aqui se o WhatsApp não abriu'; f.hidden = false;
+  carregar();
+}
+async function mudar(tipo, p, aprovado){
+  if (!confirm((aprovado ? 'Liberar ' : 'Recusar ou bloquear ') + p.nome + '?')) return;
+  const r = tipo === 'moto' ? await db.rpc('aprovar', { p_moto: p.id, p_aprovado: aprovado }) : await db.rpc('aprovar_passageiro', { p_id: p.id, p_aprovado: aprovado });
+  if (r.error) return erro(r.error.message);
+  carregar();
+}
+function cartao(tipo, p){
+  const g = grupo(p), d = document.createElement('details'); d.className = 'pessoa';
+  const sub = tipo === 'moto' ? `colete ${p.colete}` + (g === 'ok' && p.pago_ate ? ' • pago até ' + dmy(p.pago_ate).slice(0, 5) : '')
+    : (g === 'ok' ? `nota ${p.nota} • ${p.chamadas} chamadas` : '');
+  const s = document.createElement('summary'); s.innerHTML = '<span></span><small></small>';
+  s.firstChild.textContent = p.nome + (g === 'bloq' ? ' 🚫' : ''); s.lastChild.textContent = sub; d.append(s);
+  const t = document.createElement('div'); t.className = 'dados';
+  const nasc = p.nascimento ? dmy(p.nascimento) + (typeof idadeEm === 'function' ? ' (' + idadeEm(p.nascimento) + ' anos)' : '') : 'não informado';
+  t.textContent = tipo === 'moto'
+    ? `CPF: ${p.cpf}\nNascimento: ${nasc}\nTelefone: ${p.telefone}\nColete: ${p.colete} • Placa: ${p.placa}\nCNH: ${p.cnh}` + (p.pago_ate ? `\nPago até: ${dmy(p.pago_ate)}` : '')
+    : `CPF: ${p.cpf}\nNascimento: ${nasc}\nTelefone: ${p.telefone}\nNota: ${p.nota} • Chamadas: ${p.chamadas} • Canceladas: ${p.canceladas}\nFaltas (não apareceu): ${p.faltas}`;
+  const tem = tipo === 'moto' ? !!p.foto_em : !!p.tem_foto;
+  const f = document.createElement('img'); f.alt = 'Selfie de ' + p.nome; f.hidden = true; f.style.cssText = 'display:block;width:130px;border-radius:10px;margin-top:8px';
+  if (!tem) t.append('\nSem selfie ainda');
+  const a = document.createElement('div'); a.className = 'acoes';
+  if (g === 'pend') a.append(botao('Aprovar e avisar 💬', 'ok', () => aprovarEAvisar(tipo, p, false)), botao('Recusar', 'perigo', () => mudar(tipo, p, false)));
+  if (g === 'bloq') a.append(botao('Liberar e avisar 💬', 'ok', () => aprovarEAvisar(tipo, p, true)));
+  if (g === 'ok') {
+    if (tipo === 'moto') a.append(botao('Recebi R$ 29,90', 'ok', async () => {
+      if (!confirm('Registrar 1 mês pago para ' + p.nome + '?')) return;
+      const x = await db.rpc('registrar_pagamento', { p_moto: p.id }); if (x.error) return erro(x.error.message); carregar();
     }));
-    c.append(f, a); return c;
+    a.append(botao('Bloquear', 'perigo', () => mudar(tipo, p, false)));
+  }
+  a.append(botao('Corrigir dados', '', () => corrigir(p)));
+  d.append(t, f, a);
+  const foto = () => { if (tem && d.open) mostrarFoto(db, f, p.id); };
+  d.addEventListener('toggle', foto); if (g === 'pend') { d.open = true; foto(); }
+  return d;
+}
+const limites = {};
+function desenharLista(el, arr, tipo, vazio){
+  const k = el.id; limites[k] = limites[k] || 15;
+  const parte = arr.slice(0, limites[k]);
+  if (!arr.length) return el.textContent = vazio;
+  el.replaceChildren(...parte.map(p => cartao(tipo, p)));
+  if (arr.length > parte.length) el.append(botao(`Mostrar mais (${arr.length - parte.length})`, '', () => { limites[k] += 15; desenharLista(el, arr, tipo, vazio); }));
+}
+function desenharTudo(){
+  const qm = norm($('busca-moto').value.trim()), qp = norm($('busca').value.trim());
+  const fm = motos.filter(m => !qm || norm([m.nome, m.telefone, m.cpf, m.colete, m.placa].join(' ')).includes(qm));
+  const fp = passageiros.filter(p => !qp || norm([p.nome, p.telefone, p.cpf].join(' ')).includes(qp));
+  const pm = motos.filter(m => grupo(m) === 'pend'), pp = passageiros.filter(p => grupo(p) === 'pend');
+  desenharLista($('pendentes'), pm, 'moto', 'Nenhum mototaxista esperando.');
+  desenharLista($('pend-pass'), pp, 'pass', 'Nenhum passageiro esperando.');
+  $('n-pend-motos').textContent = pm.length ? '(' + pm.length + ')' : ''; $('n-pend-pass').textContent = pp.length ? '(' + pp.length + ')' : '';
+  const tot = pm.length + pp.length, b = $('b-inicio'); b.textContent = tot; b.hidden = !tot;
+  document.title = (tot ? '(' + tot + ') ' : '') + 'MotoMauá Administrador';
+  const ok = fm.filter(m => grupo(m) === 'ok'), bl = fm.filter(m => grupo(m) === 'bloq');
+  desenharLista($('aprovados'), ok, 'moto', 'Nenhum.'); desenharLista($('bloqueados'), bl, 'moto', 'Nenhum.');
+  $('n-motos-ok').textContent = '(' + ok.length + ')'; $('n-motos-bloq').textContent = '(' + bl.length + ')';
+  const ok2 = fp.filter(p => grupo(p) === 'ok'), bl2 = fp.filter(p => grupo(p) === 'bloq');
+  desenharLista($('passageiros'), ok2, 'pass', 'Nenhum.'); desenharLista($('pass-bloq'), bl2, 'pass', 'Nenhum.');
+  $('n-pass-ok').textContent = '(' + ok2.length + ')'; $('n-pass-bloq').textContent = '(' + bl2.length + ')';
+}
+let nComent = 10;
+function desenharComentarios(){
+  const el = $('comentarios');
+  if (!comentarios.length) return el.textContent = 'Nenhum comentário escrito ainda.';
+  el.replaceChildren(...comentarios.slice(0, nComent).map(x => {
+    const c = document.createElement('div'); c.className = 'cartao'; c.style.cssText = 'margin-bottom:8px;padding:12px';
+    c.textContent = `${x.quando} • ${x.estrelas}★\n${x.autor === 'passageiro' ? 'Passageiro ' + x.passageiro + ' sobre o mototaxista ' + x.moto : 'Mototaxista ' + x.moto + ' sobre o passageiro ' + x.passageiro}\n"${x.comentario}"`;
+    return c;
   }));
-  if (!lista.length) $('passageiros').textContent = 'Nenhum.';
+  if (comentarios.length > nComent) el.append(botao(`Mostrar mais (${comentarios.length - nComent})`, '', () => { nComent += 10; desenharComentarios(); }));
 }
 async function carregarComentarios(){
   const k = await db.rpc('listar_comentarios');
   if (k.error) return $('comentarios').textContent = 'Não foi possível carregar: ' + k.error.message;
-  $('comentarios').textContent = k.data.map(x => `${x.quando} • ${x.estrelas}★\n${x.autor === 'passageiro' ? 'Passageiro ' + x.passageiro + ' sobre o mototaxista ' + x.moto : 'Mototaxista ' + x.moto + ' sobre o passageiro ' + x.passageiro}\n"${x.comentario}"`).join('\n\n') || 'Nenhum comentário escrito ainda.';
+  comentarios = k.data; desenharComentarios();
 }
 async function carregarPassageiros(){
   const r = await db.rpc('listar_passageiros');
   if (r.error) return erro(r.error.message);
-  passageiros = r.data; desenharPassageiros();
+  passageiros = r.data; desenharTudo();
 }
 async function carregarArea(){
   const r = await db.rpc('ver_area');
@@ -211,54 +325,12 @@ async function ranking(){
   el.textContent = r.data.map((x, i) => `${i + 1}. ${x.nome} — ${x.com_corrida} com corrida, ${x.cadastrados} cadastrados`).join('\n') || 'Ninguém indicou ainda.';
 }
 async function carregar(){
-  campanhas(); calor(); ranking();
+  campanhas(); ranking(); relatorio(); carregarArea(); carregarPassageiros(); carregarComentarios();
+  if (abaAtual === 'ferr') calor();
   await carregarPixAdmin();
-  carregarArea();
-  relatorio();
-  carregarPassageiros();
-  carregarComentarios();
   const r = await db.from('mototaxistas').select('*').order('criado_em');
   if (r.error) return erro(r.error.message);
-  erro();
-  desenharCobranca(r.data);
-  const grupos = { pendentes: [], aprovados: [], bloqueados: [] };
-  const npend = r.data.filter(m => !m.aprovado && !m.bloqueado).length;
-  $('titulo-pendentes').textContent = 'Aguardando aprovação' + (npend ? ' (' + npend + ')' : '');
-  document.title = (npend ? '(' + npend + ') ' : '') + 'MotoMauá Administrador';
-  r.data.forEach(m => grupos[m.aprovado ? 'aprovados' : m.bloqueado ? 'bloqueados' : 'pendentes'].push(m));
-  for (const [nome, lista] of Object.entries(grupos)) {
-    $(nome).replaceChildren(...lista.map(m => {
-      const c = document.createElement('div'); c.className = 'cartao'; c.style.marginBottom = '8px';
-      c.textContent = `${m.nome}\nCPF: ${m.cpf}\nNascimento: ${m.nascimento ? m.nascimento.split('-').reverse().join('/') + ' (' + idadeEm(m.nascimento) + ' anos)' : 'não informado'}\nTelefone: ${m.telefone}\nColete: ${m.colete} • Placa: ${m.placa}\nCNH: ${m.cnh}` +
-        (m.pago_ate ? `\nPago até: ${m.pago_ate.split('-').reverse().join('/')}` : '');
-      const a = document.createElement('div'); a.className = 'acoes';
-      if (!m.aprovado) a.append(botao('Aprovar', 'ok', () => mudar(m, true)));
-      if (!m.aprovado && nome === 'pendentes') a.append(botao('Aprovar e avisar 💬', 'ok', async () => {
-        if (!confirm('Aprovar ' + m.nome + '?')) return;
-        const r = await db.rpc('aprovar', { p_moto: m.id, p_aprovado: true });
-        if (r.error) return erro(r.error.message);
-        const site = location.origin + location.pathname.replace(/[^/]*$/, '');
-        const ate = m.pago_ate ? m.pago_ate.split('-').reverse().join('/') : '';
-        const msg = `Olá, ${m.nome.split(' ')[0]}! Seu cadastro no MotoMauá foi aprovado ✅. Entre com seu CPF e senha em ${site}, toque em "Livre" e comece a receber chamados.` + (ate ? ` Você tem acesso grátis até ${ate}.` : '') + ' Boa corrida! 🏍️';
-        const l = document.createElement('a'); l.className = 'botao'; l.target = '_blank'; l.rel = 'noopener'; l.textContent = '💬 Avisar ' + m.nome.split(' ')[0] + ' no WhatsApp';
-        l.href = 'https://wa.me/55' + m.telefone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
-        l.style.gridColumn = '1 / -1'; a.replaceChildren(l);
-      }));
-      a.append(botao('Corrigir dados', '', () => corrigir(m)));
-      if (nome !== 'bloqueados') a.append(botao(m.aprovado ? 'Bloquear' : 'Recusar', '', () => mudar(m, false)));
-      if (m.aprovado) a.append(botao('Recebi R$ 29,90', 'ok', async () => {
-        if (!confirm('Registrar 1 mês pago para ' + m.nome + '?')) return;
-        const p = await db.rpc('registrar_pagamento', { p_moto: m.id });
-        if (p.error) return erro(p.error.message);
-        carregar();
-      }));
-      const f = document.createElement('img'); f.alt = 'Selfie de ' + m.nome; f.hidden = true;
-      f.style.cssText = 'display:block;width:140px;border-radius:10px;margin-top:8px';
-      if (m.foto_em) mostrarFoto(db, f, m.id); else c.append('\nSem selfie ainda');
-      c.append(f, a); return c;
-    }));
-    if (!lista.length) $(nome).textContent = 'Nenhum.';
-  }
+  erro(); motos = r.data; desenharCobranca(motos); desenharTudo();
 }
 (async () => {
   if (!window.supabase) return erro('Sem internet. Recarregue a página.');
@@ -270,7 +342,10 @@ async function carregar(){
   if (adm.data !== true) return location.replace('./');
   $('atualizar').onclick = carregar;
   $('dias').onchange = relatorio;
-  $('busca').oninput = desenharPassageiros;
+  $('busca').oninput = $('busca-moto').oninput = desenharTudo;
+  document.querySelectorAll('#abas button').forEach(b => b.onclick = () => trocarAba(b.dataset.aba));
+  document.documentElement.style.setProperty('--topo', document.querySelector('.topo').offsetHeight + 'px');
+  try { const a = sessionStorage.getItem('aba'); if (a && document.getElementById('aba-' + a)) trocarAba(a); } catch {}
   $('calor-dias').onchange = $('calor-hora').onchange = calor;
   const hoje = new Date(); for (let i = 0; i < 6; i++) { const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
     const o = document.createElement('option'); o.value = d.getFullYear() + '-' + (d.getMonth() + 1); o.textContent = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); $('mes').append(o); }

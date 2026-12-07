@@ -16,6 +16,10 @@
 <p id="erro" role="alert" hidden></p>
 <div id="avisos"></div>
 <p id="carregando">Carregando…</p>
+<section id="analise" hidden>
+  <h1>Cadastro em análise ⏳</h1>
+  <p>Recebemos seus dados. Assim que o administrador aprovar, você poderá chamar um mototáxi. Você será avisado pelo WhatsApp e esta tela libera sozinha.</p>
+</section>
 <section id="inicio" hidden>
   <h1>Precisa de um mototáxi?</h1>
   <input id="referencia" placeholder="Ponto de referência (opcional)" aria-label="Ponto de referência">
@@ -121,7 +125,7 @@ document.addEventListener('click', () => {
   alarme.muted = true;
   alarme.play().then(() => { somLiberado = true; if (!chamando) { alarme.pause(); alarme.currentTime = 0; } }).catch(() => {});
 });
-const telas = ['inicio','procurando','aceito','avaliar'];
+const telas = ['inicio','procurando','aceito','avaliar','analise'];
 function mostrar(t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = x !== t); }
 function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
 function ler(){ try { return localStorage.getItem('pulado'); } catch { return null; } }
@@ -184,12 +188,20 @@ async function iniciar(){
     'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace('./');
-  const r = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
+  const r = await db.from('passageiros').select('id,aprovado').eq('id', session.user.id).maybeSingle();
   if (r.error) { $('carregando').hidden = true; return erro(r.error.message); }
   if (!r.data) return location.replace('./');
   await exigirFoto(db, session.user.id, 'passageiros');
   await exigirNascimento(db, session.user.id, 'passageiros');
   montarPerfil(db, session.user.id, 'passageiros', 'perfil');
+  if (!r.data.aprovado) {
+    mostrar('analise');
+    const espera = setInterval(async () => {
+      const x = await db.from('passageiros').select('aprovado').eq('id', session.user.id).maybeSingle();
+      if (x.data && x.data.aprovado) { clearInterval(espera); location.reload(); }
+    }, 8000);
+    return;
+  }
   mostrarAvisos(db, 'passageiros', 'avisos');
   ciclo();
 }
