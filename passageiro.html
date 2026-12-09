@@ -131,12 +131,14 @@ function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; 
 function ler(){ try { return localStorage.getItem('pulado'); } catch { return null; } }
 let pulado = ler();
 
+let ultimoSinal = 0;
 async function atualizar(){
   const { data, error } = await db.rpc('meu_chamado');
   if (error) return erro('Falha de conexão: ' + error.message);
   if ($('erro').textContent.startsWith('Falha')) erro();
   chamado = data;
   const s = data && data.situacao;
+  if ((s === 'procurando' || s === 'aceito') && Date.now() - ultimoSinal > 20000) { ultimoSinal = Date.now(); db.rpc('sinal'); }
   const comPix = data && (data.pix_qr || data.pix_chave) &&
     ((s === 'aceito' && data.chegou) || (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado));
   $('pagar').hidden = !comPix;
@@ -168,7 +170,9 @@ async function atualizar(){
     mostrar('inicio');
     if (s === 'cancelado' && data.cancelado_por === 'mototaxista' && data.cancelado_em && Date.now() - new Date(data.cancelado_em) < 600000)
       erro('O mototaxista cancelou porque você não apareceu. Se ainda precisa, chame de novo.');
-    else if ($('erro').textContent.startsWith('O mototaxista cancelou')) erro();
+    else if (s === 'cancelado' && data.cancelado_por === 'sistema' && data.cancelado_em && Date.now() - new Date(data.cancelado_em) < 600000)
+      erro('Seu pedido foi encerrado porque o app ficou fechado ou sem sinal. Se ainda precisa, chame de novo.');
+    else if ($('erro').textContent.startsWith('O mototaxista cancelou') || $('erro').textContent.startsWith('Seu pedido foi encerrado')) erro();
   }
 }
 // Relógio fixo: uma consulta travada (aba em segundo plano) não para as próximas

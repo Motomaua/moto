@@ -133,12 +133,19 @@ function testarSom(){
   testando = true; tocar(); setTimeout(() => { testando = false; conferirAlarme(); }, 2000);
 }
 setInterval(conferirAlarme, 1000);
+let avisoOff = false;
 async function atualizar(){
   const r = await db.rpc('painel_moto');
   if (r.error) return erro('Falha de conexão: ' + r.error.message);
   const d = dados = r.data;
   if (!d) return location.replace('./');
   if (!d.aprovado) return mostrar('espera');
+  try {
+    if (d.status === 'offline' && !avisoOff && localStorage.getItem('estavaLivre') === '1') {
+      avisoOff = true; localStorage.setItem('estavaLivre', '0');
+      erro('Você ficou offline porque o app ficou fechado ou sem sinal. Toque em Livre para voltar a receber chamados.');
+    }
+  } catch {}
   $('mensalidade').textContent = d.vencido ? 'Mensalidade vencida: você não receberá chamados. Fale com o administrador.'
     : d.pago_ate ? 'Acesso pago ou grátis até ' + d.pago_ate.split('-').reverse().join('/') : '';
   if (d.pago_ate && !dadosCob) { dadosCob = true; db.rpc('pix_mensalidade').then(x => { pixMensal = x.data; atualizar(); }); }
@@ -232,7 +239,9 @@ document.addEventListener('click', () => {
 $('som').onclick = e => { e.stopPropagation(); testarSom(); };
 estadoSom();
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
-  erro(); await rpc('mudar_status', { p_status: b.dataset.s }); atualizar();
+  erro(); await rpc('mudar_status', { p_status: b.dataset.s });
+  try { localStorage.setItem('estavaLivre', b.dataset.s === 'livre' ? '1' : '0'); } catch {}
+  atualizar();
 });
 $('aceitar').onclick = async () => {
   const r = await rpc('aceitar', { p_chamado: dados.oferta.id });
