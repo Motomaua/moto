@@ -44,7 +44,8 @@
   <div id="perfil"></div>
   <details id="ganhos"><summary>💰 Meus ganhos</summary>
     <div class="cartao-ganho" id="ganhos-quadro"></div>
-    <p id="ganhos-nota" style="color:var(--suave);font-size:14px;margin-top:10px">Os valores vêm do que você digita ao finalizar a corrida (opcional).</p>
+    <p id="ganhos-meses" style="white-space:pre-line;margin-top:10px"></p>
+    <p id="ganhos-nota" style="color:var(--suave);font-size:14px;margin-top:10px">Os valores vêm do que você digita depois de finalizar a corrida (opcional).</p>
   </details>
   <details id="pix"><summary>💸 Meu Pix para receber</summary>
     <p id="pix-estado"></p>
@@ -72,12 +73,13 @@
   <button id="desistir" hidden>↩️ Desistir desta corrida</button>
   <button id="cancelar-moto" hidden>❌ Passageiro não apareceu (cancelar)</button>
   <button class="verde" id="iniciar-corrida" hidden>▶️ Iniciar corrida</button>
-  <input id="valor" inputmode="decimal" placeholder="Valor combinado em R$ (opcional)" aria-label="Valor da corrida" hidden>
   <button class="verde" id="finalizar" hidden>Finalizar corrida</button>
 </section>
-<section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div>
+<section id="avaliar" hidden><h1>Corrida finalizada ✅</h1>
+  <label class="campo-data">Valor recebido (R$) — vai para os seus ganhos<input id="valor" inputmode="decimal" placeholder="Ex.: 8,50" aria-label="Valor recebido em reais"></label>
+  <h2>Avalie o passageiro</h2><div id="estrelas"></div>
   <textarea id="comentario" maxlength="300" rows="3" placeholder="Comentário (opcional)" aria-label="Comentário"></textarea>
-  <button class="verde" id="enviar-nota">Enviar avaliação</button></section>
+  <button class="verde" id="enviar-nota">Salvar valor e avaliação</button></section>
 <div id="qr-tela" class="qr-tela" hidden data-x="position:fixed;inset:0;background:#fff;color:#17181a;z-index:9;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;overflow:auto">
   <strong>Pague com Pix</strong>
   <img id="qr-img" alt="QR Code Pix" hidden>
@@ -165,7 +167,6 @@ async function atualizar(){
     $('cheguei').hidden = c.chegou;
     $('iniciar-corrida').hidden = !c.chegou || c.iniciada;
     $('finalizar').hidden = !c.iniciada;
-    $('valor').hidden = !c.iniciada;
     const falta = 180 - (c.espera || 0);
     $('desistir').hidden = c.iniciada;
     $('mostrar-qr').hidden = !(d.pix_qr || d.pix_chave);
@@ -268,18 +269,19 @@ $('iniciar-corrida').onclick = async () => {
   atualizar();
 };
 $('finalizar').onclick = async () => {
-  const txt = $('valor').value.trim().replace(',', '.'), v = txt === '' ? null : Number(txt);
-  if (v !== null && (isNaN(v) || v < 0 || v > 1000)) return erro('Valor inválido. Use só números, por exemplo 8,50.');
-  const r = await rpc('finalizar', { p_chamado: dados.corrida.id, p_valor: v });
+  const r = await rpc('finalizar', { p_chamado: dados.corrida.id, p_valor: null });
   if (!r.error) { erro(); $('valor').value = ''; }
   atualizar();
 };
 function marcar(n){ nota = n; [...$('estrelas').children].forEach((b, i) => b.textContent = i < n ? '★' : '☆'); }
 $('enviar-nota').onclick = async () => {
   if (!nota) return erro('Toque nas estrelas para dar a nota.');
+  const txt = $('valor').value.trim().replace(',', '.'), v = txt === '' ? null : Number(txt);
+  if (v !== null && (isNaN(v) || v < 0 || v > 1000)) return erro('Valor inválido. Use só números, por exemplo 8,50.');
+  if (v !== null) { const lv = await rpc('lancar_valor', { p_chamado: dados.avaliar, p_valor: v }); if (lv.error) return; }
   const r = await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: nota, p_comentario: $('comentario').value });
   if (r.error) return;
-  erro(); marcar(0); $('comentario').value = ''; atualizar();
+  erro(); marcar(0); $('comentario').value = ''; $('valor').value = ''; atualizar();
 };
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');
@@ -310,10 +312,12 @@ $('pix-salvar').onclick = async () => {
 };
 async function ganhos(){
   const r = await db.rpc('ganhos_moto'); if (r.error || !r.data) return;
-  const q = [['Hoje', r.data.hoje], ['7 dias', r.data.semana], ['Mês', r.data.mes]];
+  const q = [['Hoje', r.data.hoje], ['7 dias', r.data.semana], ['Mês', r.data.mes], ['Ano', r.data.ano]];
   $('ganhos-quadro').replaceChildren(...q.map(([t, g]) => { const d = document.createElement('div'); d.innerHTML = '<small></small><b></b><small></small>';
     d.children[0].textContent = t; d.children[1].textContent = reais(g.valor); d.children[2].textContent = g.corridas + (g.corridas === 1 ? ' corrida' : ' corridas'); return d; }));
-  const sem = r.data.mes.sem_valor; $('ganhos-nota').textContent = 'Os valores vêm do que você digita ao finalizar a corrida (opcional).' + (sem ? ` Neste mês, ${sem} corrida(s) ficaram sem valor.` : '');
+  const nomes = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  $('ganhos-meses').textContent = (r.data.meses || []).map(x => `${nomes[x.mes]}: ${reais(x.valor)} (${x.corridas} ${x.corridas === 1 ? 'corrida' : 'corridas'})`).join('\n');
+  const sem = r.data.mes.sem_valor; $('ganhos-nota').textContent = 'Os valores vêm do que você digita depois de finalizar a corrida (opcional).' + (sem ? ` Neste mês, ${sem} corrida(s) ficaram sem valor.` : '');
 }
 $('ganhos').addEventListener('toggle', () => { if ($('ganhos').open) ganhos(); });
 let parouAte = 0;

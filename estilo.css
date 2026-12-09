@@ -102,7 +102,7 @@ button#indo{min-height:92px;font-size:28px;font-weight:900}
 .item-corrida{border-top:1px solid var(--borda);padding:10px 0;white-space:pre-line}
 .item-corrida button{min-height:44px;font-size:15px;margin-top:8px;width:100%}
 #parado{background:var(--cartao);border:2px solid var(--amarelo);border-radius:var(--raio);padding:16px;display:flex;flex-direction:column;gap:10px}
-.cartao-ganho{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.cartao-ganho{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
 .cartao-ganho div{background:var(--cartao2);border-radius:12px;padding:10px 4px}
 .cartao-ganho b{display:block;font-size:20px;color:var(--verde)}
 .cartao-ganho small{display:block}
@@ -123,3 +123,7 @@ details.pessoa summary small{display:block;font-weight:400;color:var(--suave)}
 details.pessoa .dados{white-space:pre-line;overflow-wrap:anywhere}
 #faixa{position:sticky;top:var(--topo,72px);z-index:6;margin-top:8px}
 .aba[hidden],#faixa[hidden]{display:none}
+
+/* mapas nunca devem ficar por cima de telas cheias (Pix, selfie) nem das abas */
+.leaflet-container{isolation:isolate}
+.qr-tela{z-index:3000}
