@@ -127,3 +127,8 @@ details.pessoa .dados{white-space:pre-line;overflow-wrap:anywhere}
 /* mapas nunca devem ficar por cima de telas cheias (Pix, selfie) nem das abas */
 .leaflet-container{isolation:isolate}
 .qr-tela{z-index:3000}
+
+/* Safari do iPhone deixa o mapa por cima: com o Pix aberto, o mapa some de vez */
+body.qr-aberto .mapa,body.qr-aberto .leaflet-container{visibility:hidden!important}
+body.qr-aberto main>*:not(.qr-tela){visibility:hidden}
+.qr-tela{transform:translateZ(0);-webkit-transform:translateZ(0)}

@@ -248,9 +248,10 @@ $('cheguei').onclick = async () => {
 $('mostrar-qr').onclick = () => {
   $('qr-nome').textContent = dados.pix_nome || ''; $('qr-chave').textContent = dados.pix_chave || '';
   if (dados.pix_qr) mostrarFoto(db, $('qr-img'), session_id + '-pix'); else $('qr-img').hidden = true;
+  document.body.classList.add('qr-aberto');
   $('qr-tela').hidden = false;
 };
-$('qr-fechar').onclick = () => $('qr-tela').hidden = true;
+$('qr-fechar').onclick = () => { $('qr-tela').hidden = true; document.body.classList.remove('qr-aberto'); };
 $('desistir').onclick = async () => {
   if (!confirm('Desistir desta corrida? O chamado vai para outro mototaxista e o passageiro será avisado. Desistir muitas vezes no dia faz você perder prioridade.')) return;
   const r = await rpc('desistir_corrida', { p_chamado: dados.corrida.id });
